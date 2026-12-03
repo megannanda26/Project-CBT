@@ -108,77 +108,147 @@
         {{-- Kartu Status Ekskul --}}
         <div class="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
-                <div class="flex justify-between items-center border-b border-slate-100 pb-2 mb-4">
-                    <h2 class="text-lg font-bold text-slate-800">Ekstrakurikuler yang Diikuti</h2>
-                    <a href="{{ route('student.extracurriculars.index') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-                        Lihat Semua Ekskul &rarr;
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-slate-100 pb-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Ekstrakurikuler Wajib & Diikuti</h2>
+                        @if ($student)
+                            @php
+                                $fulfilledCount = collect($checklist)->where('fulfilled', true)->count();
+                                $targetCount = $student->expectedMandatoryCount();
+                                $gradeLevel = $student->gradeLevel();
+                            @endphp
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Kelengkapan wajib: <strong class="text-slate-800">{{ $fulfilledCount }} / {{ $targetCount }} ekskul</strong>
+                                ({{ $student->gender === 'P' ? 'Siswi Perempuan: 4 Ekskul' : 'Siswa Laki-laki: 3 Ekskul' }})
+                            </p>
+                        @endif
+                    </div>
+                    <a href="{{ route('student.extracurriculars.index') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap">
+                        Lihat Katalog Ekskul &rarr;
                     </a>
                 </div>
 
-                @if ($student && $student->extracurricular)
-                    <div class="p-5 rounded-2xl border {{ $student->registration_status === 'accepted' ? 'bg-emerald-50/60 border-emerald-200' : ($student->registration_status === 'rejected' ? 'bg-rose-50/60 border-rose-200' : 'bg-amber-50/60 border-amber-200') }} mb-4">
-                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-lg">{{ $student->extracurricular->name }}</h3>
-                                <p class="text-xs text-slate-600 mt-0.5">Jadwal: {{ $student->extracurricular->schedule }}</p>
-                            </div>
-                            <span class="px-3 py-1 text-xs font-bold rounded-full 
-                                @if($student->registration_status == 'accepted') bg-emerald-100 text-emerald-800
-                                @elseif($student->registration_status == 'pending') bg-amber-100 text-amber-800
-                                @elseif($student->registration_status == 'exit_request') bg-orange-100 text-orange-800
-                                @else bg-rose-100 text-rose-800 @endif">
-                                Status: {{ $student->registration_status === 'accepted' ? 'Siswa Aktif' : ($student->registration_status === 'rejected' ? '✕ Ditolak' : ($student->registration_status === 'exit_request' ? '🚪 Mengajukan Keluar' : '⏳ Menunggu Persetujuan')) }}
-                            </span>
+                @if ($student)
+                    @if ($student->gradeLevel() === null)
+                        <div class="mb-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                            <strong>Kelas belum ditentukan ({{ $student->grade_class }}):</strong> Klik <strong>Edit Data Diri</strong> untuk mengisi kelas Anda (contoh: <code>X RPL 1</code> atau <code>XI RPL 1</code>) agar kewajiban Pramuka (Kelas X) atau Produktif (Kelas XI) tampil sesuai tingkat kelas Anda.
                         </div>
-                        <p class="text-sm text-slate-600 mt-3">{{ $student->extracurricular->description }}</p>
+                    @endif
 
-                        @if ($student->registration_status === 'accepted')
-                            <div class="mt-4 pt-3 border-t border-emerald-200/60 flex items-center justify-between">
-                                <span class="text-xs text-emerald-800">Cek rekapitulasi absensi kehadiran Anda:</span>
-                                <a href="{{ route('student.attendances.index') }}" class="inline-flex text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-3 py-1.5 rounded-lg border border-indigo-200 shadow-sm transition-colors">
-                                    📋 Lihat Rekap Presensi &rarr;
-                                </a>
+                    <div class="space-y-3">
+                        @foreach ($checklist as $slot)
+                            @php
+                                $enrollment = $slot['enrollment'];
+                                $ekskul = $enrollment?->extracurricular;
+                                $status = $enrollment?->registration_status;
+                                $cardStyle = match ($status) {
+                                    'accepted' => 'bg-emerald-50/50 border-emerald-200',
+                                    'pending' => 'bg-amber-50/50 border-amber-200',
+                                    'exit_request' => 'bg-orange-50/50 border-orange-200',
+                                    'rejected' => 'bg-rose-50/50 border-rose-200',
+                                    default => 'bg-slate-50/70 border-slate-200',
+                                };
+                            @endphp
+                            <div class="p-4 rounded-2xl border {{ $cardStyle }}">
+                                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-xs font-bold uppercase tracking-wide text-blue-900">{{ $slot['label'] }}</span>
+                                            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-white text-slate-600 border border-slate-200">
+                                                {{ $slot['category'] }}
+                                            </span>
+                                        </div>
+
+                                        @if ($ekskul)
+                                            <h3 class="font-bold text-slate-900 text-base mt-1">{{ $ekskul->name }}</h3>
+                                            <p class="text-xs text-slate-600">Jadwal: {{ $ekskul->schedule }}</p>
+                                        @else
+                                            <p class="text-xs text-slate-500 mt-1">{{ $slot['description'] }}</p>
+                                        @endif
+                                    </div>
+
+                                    <div class="shrink-0">
+                                        @if ($status === 'accepted')
+                                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">
+                                                ✓ Siswa Aktif
+                                            </span>
+                                        @elseif ($status === 'pending')
+                                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-100 text-amber-800">
+                                                ⏳ Menunggu Persetujuan
+                                            </span>
+                                        @elseif ($status === 'exit_request')
+                                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-orange-100 text-orange-800">
+                                                🚪 Mengajukan Keluar
+                                            </span>
+                                        @elseif ($status === 'rejected')
+                                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-rose-100 text-rose-800">
+                                                ✕ Ditolak
+                                            </span>
+                                        @else
+                                            <span class="px-3 py-1 text-xs font-semibold rounded-full bg-slate-200 text-slate-700">
+                                                Belum Terdaftar
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                                    @if ($status === 'accepted' && $ekskul)
+                                        <a href="{{ route('student.attendances.index', ['extracurricular_id' => $ekskul->id]) }}"
+                                            class="inline-flex text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-3 py-1.5 rounded-lg border border-indigo-200 shadow-2xs transition-colors">
+                                            📋 Rekap Presensi &rarr;
+                                        </a>
+
+                                        @if (! $slot['is_mandatory_pramuka'])
+                                            <form action="{{ route('student.extracurriculars.leave', $ekskul->id) }}" method="POST"
+                                                onsubmit="return confirm('Apakah Anda yakin ingin mengajukan keluar dari ekstrakurikuler {{ $ekskul->name }}?');"
+                                                class="inline">
+                                                @csrf
+                                                <button type="submit"
+                                                    class="inline-flex text-xs font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition-colors cursor-pointer">
+                                                    🚪 Mengajukan Keluar
+                                                </button>
+                                            </form>
+                                        @else
+                                            <span class="text-[11px] font-medium text-emerald-700">Wajib diikuti siswa kelas X</span>
+                                        @endif
+                                    @elseif ($status === 'pending' && $ekskul)
+                                        <span class="text-xs text-amber-800">Menunggu verifikasi pembina/admin.</span>
+                                        <form action="{{ route('student.extracurriculars.cancel', $ekskul->id) }}" method="POST"
+                                            onsubmit="return confirm('Batalkan pengajuan ke {{ $ekskul->name }}?');"
+                                            class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                class="inline-flex text-xs font-semibold text-rose-700 hover:text-rose-900 bg-white px-3 py-1.5 rounded-lg border border-rose-200 transition-colors cursor-pointer">
+                                                Batalkan Pendaftaran
+                                            </button>
+                                        </form>
+                                    @elseif ($status === 'exit_request')
+                                        <span class="text-xs text-orange-700">Pengajuan keluar sedang diproses oleh pembina/admin.</span>
+                                    @else
+                                        <span class="text-xs text-slate-500">
+                                            {{ $status === 'rejected' ? 'Pengajuan sebelumnya ditolak. Silakan pilih kembali.' : 'Segera pilih ekstrakurikuler untuk melengkapi slot ini.' }}
+                                        </span>
+                                        <a href="{{ route('student.extracurriculars.index', ['category' => $slot['category']]) }}"
+                                            class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-900 hover:bg-blue-800 text-white transition-colors">
+                                            Pilih {{ $slot['category'] }} &rarr;
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
-                            <div class="mt-3 pt-3 border-t border-emerald-200/60 flex items-center justify-between">
-                                <span class="text-xs text-slate-600">Ingin keluar dari ekstrakurikuler ini?</span>
-                                <form action="{{ route('student.extracurriculars.leave') }}" method="POST"
-                                    onsubmit="return confirm('Apakah Anda yakin ingin mengajukan keluar dari ekstrakurikuler ini?');"
-                                    class="inline">
-                                    @csrf
-                                    <button type="submit"
-                                        class="inline-flex text-xs font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 shadow-sm transition-colors">
-                                        🚪 Mengajukan Keluar
-                                    </button>
-                                </form>
-                            </div>
-                        @elseif ($student->registration_status === 'rejected')
-                            <div class="mt-4 pt-3 border-t border-rose-200/60">
-                                <a href="{{ route('student.extracurriculars.index') }}" class="inline-flex text-xs font-semibold text-rose-700 hover:underline">
-                                    Daftar ke ekstrakurikuler lain &rarr;
-                                </a>
-                            </div>
-                        @elseif ($student->registration_status === 'exit_request')
-                            <div class="mt-4 pt-3 border-t border-orange-200/60">
-                                <span class="text-xs text-orange-700">Pengajuan keluar sedang diproses. Menunggu persetujuan pembina/admin.</span>
-                            </div>
-                        @endif
+                        @endforeach
                     </div>
                 @else
                     <div class="py-12 text-center text-slate-500">
                         <div class="text-3xl mb-2">⚽</div>
-                        <p class="text-sm font-medium text-slate-700">Anda belum terdaftar di ekstrakurikuler mana pun.</p>
-                        <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Gabung bersama teman-temanmu di kegiatan Basket, Volly, atau Badminton!</p>
-                        <div class="mt-4">
-                            <a href="{{ route('student.extracurriculars.index') }}"
-                                class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors">
-                                Pilih & Daftar Ekskul Sekarang
-                            </a>
-                        </div>
+                        <p class="text-sm font-medium text-slate-700">Profil data siswa Anda belum tersedia.</p>
+                        <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Klik "Edit Data Diri" untuk melengkapi kelas dan nomor telepon Anda terlebih dahulu.</p>
                     </div>
                 @endif
             </div>
 
-            <div class="pt-4 border-t border-slate-100 text-xs text-slate-400 flex justify-between">
+            <div class="pt-4 mt-4 border-t border-slate-100 text-xs text-slate-400 flex justify-between">
                 <span>SIM Ekstrakurikuler Siswa</span>
             </div>
         </div>

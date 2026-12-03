@@ -11,6 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <!-- Yajra / DataTables CSS (CDN) -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/3.1.6/css/dataTables.dataTables.min.css">
+
     <!-- Tailwind CSS & Vite Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
@@ -41,6 +44,28 @@
 
     <!-- Chart.js (CDN) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+
+    <!-- jQuery & Yajra DataTables (CDN) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/3.1.6/js/dataTables.min.js"></script>
+    <script>
+        window.adminDataTableLanguage = {
+            processing: 'Memuat data...',
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_ data',
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+            infoEmpty: 'Tidak ada data',
+            infoFiltered: '(difilter dari _MAX_ total data)',
+            zeroRecords: 'Tidak ada data yang sesuai dengan pencarian atau filter.',
+            emptyTable: 'Tidak ada data yang sesuai dengan pencarian atau filter.',
+            paginate: {
+                first: 'Awal',
+                last: 'Akhir',
+                next: 'Berikutnya',
+                previous: 'Sebelumnya'
+            }
+        };
+    </script>
 
     @stack('scripts')
 </body>

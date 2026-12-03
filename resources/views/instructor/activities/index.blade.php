@@ -74,19 +74,14 @@
 </div>
 @endsection
 
-@push('styles')
-    @include('admin.partials.datatables-styles')
-@endpush
-
 @push('scripts')
-    @include('admin.partials.datatables-libraries')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const table = $('#activities-table').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: @json(route('instructor.activities.data')),
+                    url: @json(route('instructor.activities.index')),
                     data: function (d) {
                         d.extracurricular_id = $('#filter-ekskul').val();
                         d.attendance_status = $('#filter-status').val();

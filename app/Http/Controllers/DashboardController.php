@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Achievement;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -24,7 +24,7 @@ class DashboardController extends Controller
 
         $studentsPerExtracurricular = Extracurricular::query()
             ->withCount([
-                'students' => fn ($query) => $query->where('registration_status', 'accepted'),
+                'students' => fn ($query) => $query->where('extracurricular_student.registration_status', 'accepted'),
             ])
             ->orderByDesc('students_count')
             ->orderBy('name')
@@ -37,7 +37,7 @@ class DashboardController extends Controller
             'exit_request' => 'Mengajukan Keluar',
         ];
 
-        $registrationStatusCounts = Student::query()
+        $registrationStatusCounts = ExtracurricularStudent::query()
             ->selectRaw('registration_status, COUNT(*) as total')
             ->groupBy('registration_status')
             ->pluck('total', 'registration_status');
@@ -70,9 +70,12 @@ class DashboardController extends Controller
     public function instructor(): View
     {
         /** @var \App\Models\User $user */
-        $user = Auth::User();
+        $user = Auth::user();
         $extracurriculars = $user->extracurriculars()
-            ->withCount(['students', 'activities'])
+            ->withCount([
+                'students' => fn ($query) => $query->where('extracurricular_student.registration_status', 'accepted'),
+                'activities',
+            ])
             ->get();
 
         return view('instructor.dashboard', compact('user', 'extracurriculars'));
@@ -84,10 +87,17 @@ class DashboardController extends Controller
     public function student(): View
     {
         $user = Auth::user();
-        $student =  Student::where('user_id', $user->id)
-            ->with('extracurricular')
+        $student = Student::where('user_id', $user->id)
+            ->with('enrollments.extracurricular')
             ->first();
 
-        return view('student.dashboard', compact('student'));
+        if ($student) {
+            $student->enrollMandatoryPramuka();
+            $student->load('enrollments.extracurricular');
+        }
+
+        $checklist = $student ? $student->mandatoryChecklist() : [];
+
+        return view('student.dashboard', compact('student', 'checklist'));
     }
 }

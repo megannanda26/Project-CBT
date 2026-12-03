@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Activity;
 use App\Models\Attendance;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,7 +25,8 @@ class ExtracurricularDeleteTriggerTest extends TestCase
     {
         return Extracurricular::create([
             'name' => $name,
-            'category' => 'Olahraga',
+            'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
+            'sub_category' => 'Olahraga',
             'schedule' => 'Senin, 15:30 - 17:00',
         ]);
     }
@@ -33,29 +35,37 @@ class ExtracurricularDeleteTriggerTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'student']);
 
-        return Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'nis' => $nis,
             'full_name' => 'Siswa '.$nis,
             'grade_class' => 'XI RPL 1',
             'gender' => 'L',
-            'extracurricular_id' => $extracurricular?->id,
-            'registration_status' => $status,
-            'registered_at' => $extracurricular ? now() : null,
         ]);
+
+        if ($extracurricular) {
+            ExtracurricularStudent::create([
+                'student_id' => $student->id,
+                'extracurricular_id' => $extracurricular->id,
+                'registration_status' => $status,
+                'registered_at' => now(),
+            ]);
+        }
+
+        return $student;
     }
 
-    public function test_trigger_is_registered_on_extracurriculars_table(): void
+    public function test_legacy_trigger_is_removed_and_pivot_cascade_is_used(): void
     {
         $exists = DB::table('information_schema.triggers')
             ->where('TRIGGER_SCHEMA', DB::getDatabaseName())
             ->where('TRIGGER_NAME', 'extracurriculars_before_delete')
             ->exists();
 
-        $this->assertTrue($exists);
+        $this->assertFalse($exists);
     }
 
-    public function test_deleting_extracurricular_resets_enrolled_students_to_pending(): void
+    public function test_deleting_extracurricular_removes_its_enrollments(): void
     {
         $extracurricular = $this->makeExtracurricular('Badminton');
         $student = $this->makeStudent('1001', 'accepted', $extracurricular);
@@ -64,46 +74,37 @@ class ExtracurricularDeleteTriggerTest extends TestCase
             ->delete(route('admin.extracurriculars.destroy', $extracurricular))
             ->assertRedirect(route('admin.extracurriculars.index'));
 
-        $student->refresh();
-
-        $this->assertSame('pending', $student->registration_status);
-        $this->assertNull($student->registered_at);
-        $this->assertNull($student->extracurricular_id);
+        $this->assertDatabaseMissing('extracurricular_student', [
+            'student_id' => $student->id,
+            'extracurricular_id' => $extracurricular->id,
+        ]);
     }
 
-    public function test_deleting_extracurricular_resets_exit_request_students(): void
-    {
-        $extracurricular = $this->makeExtracurricular('Basket');
-        $student = $this->makeStudent('1002', 'exit_request', $extracurricular);
-
-        $this->actingAs($this->makeAdmin())
-            ->delete(route('admin.extracurriculars.destroy', $extracurricular));
-
-        $student->refresh();
-
-        $this->assertSame('pending', $student->registration_status);
-        $this->assertNull($student->registered_at);
-        $this->assertNull($student->extracurricular_id);
-    }
-
-    public function test_deleting_extracurricular_does_not_affect_other_extracurriculars(): void
+    public function test_deleting_extracurricular_does_not_affect_other_extracurricular_enrollments(): void
     {
         $deleted = $this->makeExtracurricular('Badminton');
         $kept = $this->makeExtracurricular('Volly');
 
-        $studentInDeleted = $this->makeStudent('1003', 'accepted', $deleted);
-        $studentInKept = $this->makeStudent('1004', 'accepted', $kept);
+        $student = $this->makeStudent('1003', 'accepted', $deleted);
+        ExtracurricularStudent::create([
+            'student_id' => $student->id,
+            'extracurricular_id' => $kept->id,
+            'registration_status' => 'accepted',
+            'registered_at' => now(),
+        ]);
 
         $this->actingAs($this->makeAdmin())
             ->delete(route('admin.extracurriculars.destroy', $deleted));
 
-        $studentInDeleted->refresh();
-        $studentInKept->refresh();
-
-        $this->assertSame('pending', $studentInDeleted->registration_status);
-        $this->assertSame('accepted', $studentInKept->registration_status);
-        $this->assertSame($kept->id, $studentInKept->extracurricular_id);
-        $this->assertNotNull($studentInKept->registered_at);
+        $this->assertDatabaseMissing('extracurricular_student', [
+            'student_id' => $student->id,
+            'extracurricular_id' => $deleted->id,
+        ]);
+        $this->assertDatabaseHas('extracurricular_student', [
+            'student_id' => $student->id,
+            'extracurricular_id' => $kept->id,
+            'registration_status' => 'accepted',
+        ]);
     }
 
     public function test_deleting_extracurricular_cascades_activities_and_attendances(): void

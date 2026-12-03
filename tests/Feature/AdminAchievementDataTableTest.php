@@ -52,7 +52,8 @@ class AdminAchievementDataTableTest extends TestCase
     {
         return Extracurricular::create([
             'name' => $name,
-            'category' => 'Olahraga',
+            'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
+            'sub_category' => 'Olahraga',
             'schedule' => 'Senin, 15:30 - 17:00',
         ]);
     }
@@ -70,13 +71,13 @@ class AdminAchievementDataTableTest extends TestCase
 
     public function test_guest_cannot_access_achievement_data(): void
     {
-        $this->get(route('admin.achievements.data'))->assertRedirect(route('login'));
+        $this->get(route('admin.achievements.index'))->assertRedirect(route('login'));
     }
 
     public function test_student_cannot_access_achievement_data(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'student']))
-            ->get(route('admin.achievements.data'))
+            ->get(route('admin.achievements.index'))
             ->assertForbidden();
     }
 
@@ -96,7 +97,7 @@ class AdminAchievementDataTableTest extends TestCase
         $this->makeAchievement($this->makeExtracurricular('Basket'), 'Lomba Basket');
 
         $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.achievements.data'))
+            ->getJson(route('admin.achievements.index'))
             ->assertOk()
             ->assertJsonStructure([
                 'draw',
@@ -118,7 +119,7 @@ class AdminAchievementDataTableTest extends TestCase
         $this->makeAchievement($basket, 'Lomba Basket Kota', 'Kota/Kabupaten', 'Juara 2');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.achievements.data', [
+            ->getJson(route('admin.achievements.index', [
                 'extracurricular_id' => $basket->id,
                 'level' => 'Provinsi',
                 'rank' => 'Juara 1',
@@ -137,7 +138,7 @@ class AdminAchievementDataTableTest extends TestCase
         $this->makeAchievement($basket, 'Turnamen Futsal');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.achievements.data', ['search' => ['value' => 'Futsal']]));
+            ->getJson(route('admin.achievements.index', ['search' => ['value' => 'Futsal']]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -152,7 +153,7 @@ class AdminAchievementDataTableTest extends TestCase
         $this->makeAchievement($basket, 'Prestasi Baru', 'Sekolah', 'Juara 1', '2026-06-01');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.achievements.data', $this->tableParams(
+            ->getJson(route('admin.achievements.index', $this->tableParams(
                 ['DT_RowIndex', 'achieved_date', 'extracurricular_id', 'event_name', 'level', 'rank', 'action'],
                 ['column' => 1, 'dir' => 'desc']
             )));

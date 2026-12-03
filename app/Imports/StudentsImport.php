@@ -2,6 +2,8 @@
 
 namespace App\Imports;
 
+use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -32,7 +34,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
     /**
      * Ekstrakurikuler tujuan yang dipilih admin pada form import.
      *
-     * Bila diisi, seluruh siswa hasil import langsung terdaftar sebagai
+     * Bila diisi, seluruh siswa yang memenuhi syarat langsung terdaftar sebagai
      * anggota aktif (accepted) pada ekstrakurikuler tersebut.
      */
     public function __construct(
@@ -44,12 +46,15 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
     /**
      * Simpan setiap baris valid sebagai User dan Student dalam transaksi terpisah.
      *
-     * Bila ekstrakurikuler tujuan diisi, siswa langsung dibuat dengan status
-     * accepted dan registered_at terisi. Transaksi dibuat per baris agar satu
-     * akun yang gagal tidak membatalkan akun lain yang sudah diproses.
+     * Siswa kelas X otomatis didaftarkan ke Pramuka jika tersedia. Bila ekstrakurikuler
+     * tujuan dipilih, siswa langsung dibuat dengan status accepted di pivot.
      */
     public function collection(Collection $rows): void
     {
+        $selectedExtracurricular = $this->extracurricularId
+            ? Extracurricular::find($this->extracurricularId)
+            : null;
+
         foreach ($rows as $index => $row) {
             $rowNumber = 2 + $index;
 
@@ -75,9 +80,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                 : Str::of($fullName)->lower()->replaceMatches('/\s+/', '')->toString().'@smkwikrama.sch.id';
 
             try {
-                $extracurricularId = $this->extracurricularId;
-
-                DB::transaction(function () use ($nis, $fullName, $email, $gradeClass, $gender, $phone, $extracurricularId): void {
+                DB::transaction(function () use ($nis, $fullName, $email, $gradeClass, $gender, $phone, $selectedExtracurricular): void {
                     $user = User::create([
                         'name' => $fullName,
                         'email' => $email,
@@ -85,17 +88,34 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                         'role' => 'student',
                     ]);
 
-                    Student::create([
+                    $student = Student::create([
                         'user_id' => $user->id,
                         'nis' => $nis,
                         'full_name' => $fullName,
                         'grade_class' => $gradeClass,
                         'gender' => $gender,
                         'phone_number' => $phone,
-                        'extracurricular_id' => $extracurricularId,
-                        'registration_status' => $extracurricularId ? 'accepted' : 'pending',
-                        'registered_at' => $extracurricularId ? now() : null,
                     ]);
+
+                    $student->enrollMandatoryPramuka();
+
+                    if ($selectedExtracurricular) {
+                        $canEnrollSelected = $selectedExtracurricular->category !== Extracurricular::CATEGORY_KEPUTRIAN
+                            || $gender === 'P';
+
+                        if ($canEnrollSelected) {
+                            ExtracurricularStudent::updateOrCreate(
+                                [
+                                    'student_id' => $student->id,
+                                    'extracurricular_id' => $selectedExtracurricular->id,
+                                ],
+                                [
+                                    'registration_status' => 'accepted',
+                                    'registered_at' => now(),
+                                ]
+                            );
+                        }
+                    }
                 });
 
                 $this->rowsCount++;

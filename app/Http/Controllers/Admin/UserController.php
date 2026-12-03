@@ -23,10 +23,130 @@ use Yajra\DataTables\Facades\DataTables;
 class UserController extends Controller
 {
     /**
-     * Tampilkan daftar akun pengguna (Siswa & Instruktur).
+     * Tampilkan daftar akun pengguna Siswa & Instruktur (HTML & server-side DataTables JSON).
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
+        if ($request->ajax() || $request->wantsJson()) {
+            $query = User::query()
+                ->with(['student.enrollments.extracurricular', 'extracurriculars:id,user_id,name'])
+                ->withCount('extracurriculars')
+                ->whereIn('role', ['student', 'instructor']);
+
+            if (in_array($request->input('role'), ['student', 'instructor'], true)) {
+                $query->where('role', $request->input('role'));
+            }
+
+            if ($request->filled('grade_class')) {
+                $query->whereHas('student', fn ($q) => $q->where('grade_class', $request->input('grade_class')));
+            }
+
+            if ($request->filled('extracurricular_id')) {
+                $extracurricularId = (int) $request->input('extracurricular_id');
+
+                // Siswa anggota ekskul + instruktur pembina ekskul tersebut.
+                $query->where(function ($q) use ($extracurricularId): void {
+                    $q->whereHas('student.extracurriculars', fn ($sq) => $sq->whereKey($extracurricularId))
+                        ->orWhereHas('extracurriculars', fn ($eq) => $eq->whereKey($extracurricularId));
+                });
+            }
+
+            return DataTables::eloquent($query)
+                ->addIndexColumn()
+                ->addColumn('name_with_nis', function (User $user): string {
+                    $html = '<div class="font-bold text-slate-900">'.e($user->name).'</div>';
+
+                    if ($user->student) {
+                        $html .= '<div class="text-xs text-slate-500 font-mono mt-0.5">NIS: '.e($user->student->nis).'</div>';
+                    }
+
+                    return $html;
+                })
+                ->addColumn('grade_class', fn (User $user): string => $user->student?->grade_class ?? '-')
+                ->addColumn('extracurricular_name', function (User $user): string {
+                    if ($user->student) {
+                        $names = $user->student->enrollments
+                            ->where('registration_status', '!=', 'rejected')
+                            ->map(fn ($enrollment) => $enrollment->extracurricular?->name)
+                            ->filter()
+                            ->unique()
+                            ->values();
+
+                        return $names->isNotEmpty() ? $names->join(', ') : 'Belum memilih';
+                    }
+
+                    if ($user->role === 'instructor') {
+                        return $user->extracurriculars->pluck('name')->join(', ') ?: '-';
+                    }
+
+                    return '-';
+                })
+                ->addColumn('gender', fn (User $user): string => match ($user->student?->gender) {
+                    'L' => 'Laki-laki',
+                    'P' => 'Perempuan',
+                    default => '-',
+                })
+                ->addColumn('role_badge', function (User $user): string {
+                    return match ($user->role) {
+                        'student' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">Siswa</span>',
+                        'instructor' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">Instruktur</span>',
+                        default => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200/60">👑 '.e(ucfirst($user->role)).'</span>',
+                    };
+                })
+                ->addColumn('action', function (User $user): string {
+                    $resetTarget = $user->role === 'student' && $user->student
+                        ? 'NIS ('.$user->student->nis.')'
+                        : 'default (password123)';
+
+                    $confirmReset = htmlspecialchars(
+                        (string) json_encode("Apakah Anda yakin ingin mereset password untuk {$user->name}?\n\nPassword akan direset ke: {$resetTarget}?", JSON_UNESCAPED_UNICODE),
+                        ENT_QUOTES,
+                        'UTF-8'
+                    );
+
+                    $confirmDelete = htmlspecialchars(
+                        (string) json_encode('Apakah Anda yakin ingin menghapus akun '.$user->name.'? Seluruh data terkait akan ikut terhapus.', JSON_UNESCAPED_UNICODE),
+                        ENT_QUOTES,
+                        'UTF-8'
+                    );
+
+                    $btnReset = '<form action="'.route('admin.users.reset-password', $user->id).'" method="POST" '
+                        .'onsubmit="return confirm('.$confirmReset.')" class="inline">'
+                        .csrf_field()
+                        .'<button type="submit" title="Reset Password" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition-colors">'
+                        .'<svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>'
+                        .'Reset PW</button></form>';
+
+                    $btnDelete = '<form action="'.route('admin.users.destroy', $user->id).'" method="POST" '
+                        .'onsubmit="return confirm('.$confirmDelete.')" class="inline">'
+                        .csrf_field().method_field('DELETE')
+                        .'<button type="submit" title="Hapus Akun" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors">'
+                        .'<svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>'
+                        .'Hapus</button></form>';
+
+                    return '<div class="flex items-center justify-center space-x-2">'.$btnReset.$btnDelete.'</div>';
+                })
+                ->rawColumns(['name_with_nis', 'role_badge', 'action'])
+                ->filter(function ($query) use ($request): void {
+                    $search = $request->input('search.value');
+
+                    if (blank($search)) {
+                        return;
+                    }
+
+                    $query->where(function ($q) use ($search): void {
+                        $q->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('student', function ($sq) use ($search): void {
+                                $sq->where('nis', 'like', "%{$search}%")
+                                    ->orWhere('full_name', 'like', "%{$search}%")
+                                    ->orWhere('grade_class', 'like', "%{$search}%");
+                            });
+                    });
+                })
+                ->toJson();
+        }
+
         $role = in_array($request->get('role'), ['student', 'instructor'], true)
             ? $request->get('role')
             : null;
@@ -47,77 +167,6 @@ class UserController extends Controller
         $extracurriculars = Extracurricular::orderBy('name')->get(['id', 'name']);
 
         return view('admin.users.index', compact('role', 'counts', 'gradeClasses', 'extracurriculars'));
-    }
-
-    /**
-     * Sumber data server-side untuk tabel akun pengguna.
-     */
-    public function data(Request $request): JsonResponse
-    {
-        $query = User::query()
-            ->with(['student.extracurricular', 'extracurriculars:id,user_id,name'])
-            ->withCount('extracurriculars')
-            ->whereIn('role', ['student', 'instructor']);
-
-        if (in_array($request->input('role'), ['student', 'instructor'], true)) {
-            $query->where('role', $request->input('role'));
-        }
-
-        if ($request->filled('grade_class')) {
-            $query->whereHas('student', fn ($q) => $q->where('grade_class', $request->input('grade_class')));
-        }
-
-        if ($request->filled('extracurricular_id')) {
-            $extracurricularId = (int) $request->input('extracurricular_id');
-
-            // Siswa anggota ekskul + instruktur pembina ekskul tersebut.
-            $query->where(function ($q) use ($extracurricularId) {
-                $q->whereHas('student', fn ($sq) => $sq->where('extracurricular_id', $extracurricularId))
-                    ->orWhereHas('extracurriculars', fn ($eq) => $eq->whereKey($extracurricularId));
-            });
-        }
-
-        return DataTables::eloquent($query)
-            ->addIndexColumn()
-            ->addColumn('name_with_nis', fn (User $user) => view('admin.users.partials.name', compact('user'))->render())
-            ->addColumn('grade_class', fn (User $user) => $user->student?->grade_class ?? '-')
-            ->addColumn('extracurricular_name', function (User $user): string {
-                if ($user->student) {
-                    return $user->student->extracurricular?->name ?? 'Belum memilih';
-                }
-
-                if ($user->role === 'instructor') {
-                    return $user->extracurriculars->pluck('name')->join(', ') ?: '-';
-                }
-
-                return '-';
-            })
-            ->addColumn('gender', fn (User $user) => match ($user->student?->gender) {
-                'L' => 'Laki-laki',
-                'P' => 'Perempuan',
-                default => '-',
-            })
-            ->addColumn('role_badge', fn (User $user) => view('admin.users.partials.role', compact('user'))->render())
-            ->addColumn('action', fn (User $user) => view('admin.users.partials.actions', compact('user'))->render())
-            ->rawColumns(['name_with_nis', 'role_badge', 'action'])
-            ->filter(function ($query) use ($request) {
-                $search = $request->input('search.value');
-
-                if (blank($search)) {
-                    return;
-                }
-
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('student', function ($sq) use ($search) {
-                            $sq->where('nis', 'like', "%{$search}%")
-                                ->orWhere('full_name', 'like', "%{$search}%")
-                                ->orWhere('grade_class', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->toJson();
     }
 
     /**
@@ -162,15 +211,16 @@ class UserController extends Controller
                     'role' => 'student',
                 ]);
 
-                Student::create([
+                $student = Student::create([
                     'user_id' => $user->id,
                     'nis' => $validated['nis'],
                     'full_name' => $validated['name'],
                     'grade_class' => $validated['grade_class'],
                     'gender' => $validated['gender'],
                     'phone_number' => $validated['phone_number'] ?? null,
-                    'registration_status' => 'pending',
                 ]);
+
+                $student->enrollMandatoryPramuka();
             });
 
             return redirect()->route('admin.users.index')
@@ -274,9 +324,17 @@ class UserController extends Controller
 
         if ($type === 'student') {
             $extracurricularId = $request->integer('extracurricular_id') ?: null;
-            $extracurricularName = $extracurricularId
-                ? Extracurricular::whereKey($extracurricularId)->value('name')
+            $extracurricular = $extracurricularId
+                ? Extracurricular::find($extracurricularId)
                 : null;
+
+            if ($request->input('grade_level') === 'X' && $extracurricular?->category === Extracurricular::CATEGORY_PRODUKTIF) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['extracurricular_id' => 'Siswa kelas X tidak dapat didaftarkan ke ekstrakurikuler Produktif (khusus kelas XI).']);
+            }
+
+            $extracurricularName = $extracurricular?->name;
 
             $import = new StudentsImport($extracurricularId, $request->input('grade_level'));
             Excel::import($import, $file);

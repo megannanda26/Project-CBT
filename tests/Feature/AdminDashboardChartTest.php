@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,7 +22,8 @@ class AdminDashboardChartTest extends TestCase
     {
         return Extracurricular::create([
             'name' => $name,
-            'category' => 'Olahraga',
+            'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
+            'sub_category' => 'Olahraga',
             'schedule' => 'Senin, 15:30 - 17:00',
         ]);
     }
@@ -30,15 +32,22 @@ class AdminDashboardChartTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'student']);
 
-        Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'nis' => $nis,
             'full_name' => 'Siswa '.$nis,
             'grade_class' => 'XI RPL 1',
             'gender' => 'L',
-            'extracurricular_id' => $extracurricular?->id,
-            'registration_status' => $status,
         ]);
+
+        if ($extracurricular) {
+            ExtracurricularStudent::create([
+                'student_id' => $student->id,
+                'extracurricular_id' => $extracurricular->id,
+                'registration_status' => $status,
+                'registered_at' => now(),
+            ]);
+        }
     }
 
     public function test_guest_cannot_access_admin_dashboard(): void
@@ -91,12 +100,13 @@ class AdminDashboardChartTest extends TestCase
 
     public function test_registration_status_chart_maps_every_status(): void
     {
-        $extracurricular = $this->makeExtracurricular('Volly');
+        $basket = $this->makeExtracurricular('Basket');
+        $volly = $this->makeExtracurricular('Volly');
 
-        $this->makeStudent('001', 'accepted', $extracurricular);
-        $this->makeStudent('002', 'pending');
-        $this->makeStudent('003', 'rejected');
-        $this->makeStudent('004', 'exit_request', $extracurricular);
+        $this->makeStudent('001', 'accepted', $volly);
+        $this->makeStudent('002', 'pending', $basket);
+        $this->makeStudent('003', 'rejected', $basket);
+        $this->makeStudent('004', 'exit_request', $volly);
 
         $this->actingAs($this->makeAdmin())
             ->get(route('admin.dashboard'))

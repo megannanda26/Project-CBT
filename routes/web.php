@@ -19,21 +19,33 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Depan / Publik (Portal Sekolah)
 Route::get('/', function () {
-    $extracurriculars = Extracurricular::with('instructor')
-        ->withCount('students')
-        ->take(3)
-        ->get();
+    $groupedExtracurriculars = Extracurricular::with('instructor')
+        ->withCount([
+            'students' => fn ($query) => $query->where('extracurricular_student.registration_status', 'accepted'),
+        ])
+        ->whereIn('category', Extracurricular::CATEGORY_OPTIONS)
+        ->orderByDesc('students_count')
+        ->orderBy('id')
+        ->get()
+        ->groupBy('category');
+
+    $extracurricularsByCategory = collect(Extracurricular::CATEGORY_OPTIONS)
+        ->mapWithKeys(fn (string $category) => [
+            $category => ($groupedExtracurriculars->get($category) ?? collect())->take(3)->values(),
+        ]);
 
     $achievements = Achievement::with('extracurricular')
         ->latest('achieved_date')
         ->take(3)
         ->get();
 
-    $totalStudents = Student::where('registration_status', 'accepted')->count();
+    $totalStudents = Student::whereHas('extracurriculars', function ($query): void {
+        $query->where('extracurricular_student.registration_status', 'accepted');
+    })->count();
     $totalEkskul = Extracurricular::count();
     $totalAchievements = Achievement::count();
 
-    return view('home', compact('extracurriculars', 'achievements', 'totalStudents', 'totalEkskul', 'totalAchievements'));
+    return view('home', compact('extracurricularsByCategory', 'achievements', 'totalStudents', 'totalEkskul', 'totalAchievements'));
 })->name('home');
 
 // Galeri Prestasi Publik
@@ -55,17 +67,14 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'admin'])->name('dashboard');
 
-    Route::get('/extracurriculars/data', [AdminExtracurricularController::class, 'data'])->name('extracurriculars.data');
     Route::resource('extracurriculars', AdminExtracurricularController::class);
 
     // Verifikasi Pendaftaran Siswa
-    Route::get('/registrations/data', [AdminRegistrationController::class, 'data'])->name('registrations.data');
     Route::get('/registrations', [AdminRegistrationController::class, 'index'])->name('registrations.index');
-    Route::patch('/registrations/{student}/approve', [AdminRegistrationController::class, 'approve'])->name('registrations.approve');
-    Route::patch('/registrations/{student}/reject', [AdminRegistrationController::class, 'reject'])->name('registrations.reject');
+    Route::patch('/registrations/{registration}/approve', [AdminRegistrationController::class, 'approve'])->name('registrations.approve');
+    Route::patch('/registrations/{registration}/reject', [AdminRegistrationController::class, 'reject'])->name('registrations.reject');
 
     // Manajemen Prestasi Kejuaraan
-    Route::get('/achievements/data', [AdminAchievementController::class, 'data'])->name('achievements.data');
     Route::resource('achievements', AdminAchievementController::class);
 
     // Manajemen Akun Pengguna (Siswa & Instruktur)
@@ -73,7 +82,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/users/import', [AdminUserController::class, 'importForm'])->name('users.import.form');
     Route::post('/users/import', [AdminUserController::class, 'import'])->name('users.import');
     Route::post('/users/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
-    Route::get('/users/data', [AdminUserController::class, 'data'])->name('users.data');
     Route::resource('users', AdminUserController::class)->only(['index', 'create', 'store', 'destroy']);
 });
 
@@ -82,7 +90,6 @@ Route::middleware(['auth', 'role:instructor'])->prefix('instructor')->name('inst
     Route::get('/dashboard', [DashboardController::class, 'instructor'])->name('dashboard');
 
     // Agenda Kegiatan & Presensi Pertemuan
-    Route::get('/activities/data', [InstructorActivityController::class, 'data'])->name('activities.data');
     Route::resource('activities', InstructorActivityController::class);
     Route::get('/activities/{activity}/attendance', [InstructorAttendanceController::class, 'show'])->name('attendances.show');
     Route::post('/activities/{activity}/attendance', [InstructorAttendanceController::class, 'store'])->name('attendances.store');
@@ -95,8 +102,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
 
     // Pengajuan Pendaftaran Ekskul (hanya siswa login)
     Route::post('/extracurriculars/{extracurricular}/apply', [StudentExtracurricularController::class, 'apply'])->name('extracurriculars.apply');
-    Route::delete('/extracurriculars/cancel', [StudentExtracurricularController::class, 'cancel'])->name('extracurriculars.cancel');
-    Route::post('/extracurriculars/leave', [StudentExtracurricularController::class, 'requestLeave'])->name('extracurriculars.leave');
+    Route::delete('/extracurriculars/{extracurricular}/cancel', [StudentExtracurricularController::class, 'cancel'])->name('extracurriculars.cancel');
+    Route::post('/extracurriculars/{extracurricular}/leave', [StudentExtracurricularController::class, 'requestLeave'])->name('extracurriculars.leave');
 
     // Rekap Presensi Siswa
     Route::get('/attendances', [StudentAttendanceController::class, 'index'])->name('attendances.index');

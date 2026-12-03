@@ -15,10 +15,88 @@ use Yajra\DataTables\Facades\DataTables;
 class AchievementController extends Controller
 {
     /**
-     * Tampilkan daftar seluruh prestasi yang diraih ekskul.
+     * Tampilkan daftar seluruh prestasi yang diraih ekskul (HTML & server-side DataTables JSON).
      */
-    public function index(): View
+    public function index(Request $request): View|JsonResponse
     {
+        if ($request->ajax() || $request->wantsJson()) {
+            $query = Achievement::query()->with('extracurricular');
+
+            if ($request->filled('extracurricular_id')) {
+                $query->where('extracurricular_id', (int) $request->input('extracurricular_id'));
+            }
+
+            if ($request->filled('level')) {
+                $query->where('level', $request->input('level'));
+            }
+
+            if ($request->filled('rank')) {
+                $query->where('rank', $request->input('rank'));
+            }
+
+            return DataTables::eloquent($query)
+                ->addIndexColumn()
+                ->addColumn('achieved_date_formatted', fn (Achievement $achievement): string => $achievement->achieved_date ? $achievement->achieved_date->format('d M Y') : '-')
+                ->addColumn('extracurricular_badge', function (Achievement $achievement): string {
+                    if ($achievement->extracurricular) {
+                        return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">'
+                            .e($achievement->extracurricular->name)
+                            .'</span>';
+                    }
+
+                    return '<span class="text-xs text-slate-400 italic">-</span>';
+                })
+                ->addColumn('event_with_description', function (Achievement $achievement): string {
+                    return '<div class="font-bold text-slate-900">'.e($achievement->event_name).'</div>'
+                        .'<div class="text-xs text-slate-500 line-clamp-1 mt-0.5">'.e($achievement->description ?? '-').'</div>';
+                })
+                ->addColumn('level_badge', function (Achievement $achievement): string {
+                    return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">'
+                        .e($achievement->level)
+                        .'</span>';
+                })
+                ->addColumn('rank_badge', function (Achievement $achievement): string {
+                    return '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">'
+                        .'🏆 '.e($achievement->rank)
+                        .'</span>';
+                })
+                ->addColumn('action', function (Achievement $achievement): string {
+                    $confirmMsg = htmlspecialchars(
+                        (string) json_encode('Apakah Anda yakin ingin menghapus data prestasi '.$achievement->event_name.'?', JSON_UNESCAPED_UNICODE),
+                        ENT_QUOTES,
+                        'UTF-8'
+                    );
+
+                    $btnEdit = '<a href="'.route('admin.achievements.edit', $achievement->id).'" '
+                        .'class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 transition-colors">Edit</a>';
+
+                    $btnDelete = '<form action="'.route('admin.achievements.destroy', $achievement->id).'" method="POST" '
+                        .'onsubmit="return confirm('.$confirmMsg.')" class="inline">'
+                        .csrf_field().method_field('DELETE')
+                        .'<button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 transition-colors">Hapus</button>'
+                        .'</form>';
+
+                    return '<div class="flex items-center justify-center space-x-2">'.$btnEdit.$btnDelete.'</div>';
+                })
+                ->rawColumns(['extracurricular_badge', 'event_with_description', 'level_badge', 'rank_badge', 'action'])
+                ->filter(function ($query) use ($request): void {
+                    $search = $request->input('search.value');
+
+                    if (blank($search)) {
+                        return;
+                    }
+
+                    $query->where(function ($q) use ($search): void {
+                        $q->where('event_name', 'like', "%{$search}%")
+                            ->orWhere('description', 'like', "%{$search}%")
+                            ->orWhere('level', 'like', "%{$search}%")
+                            ->orWhere('rank', 'like', "%{$search}%")
+                            ->orWhereHas('extracurricular', fn ($eq) => $eq->where('name', 'like', "%{$search}%"));
+                    });
+                })
+                ->toJson();
+        }
+
         $extracurriculars = Extracurricular::orderBy('name')->get(['id', 'name']);
 
         $levels = Achievement::query()
@@ -36,52 +114,6 @@ class AchievementController extends Controller
             ->pluck('rank');
 
         return view('admin.achievements.index', compact('extracurriculars', 'levels', 'ranks'));
-    }
-
-    /**
-     * Sumber data server-side untuk tabel prestasi.
-     */
-    public function data(Request $request): JsonResponse
-    {
-        $query = Achievement::query()->with('extracurricular');
-
-        if ($request->filled('extracurricular_id')) {
-            $query->where('extracurricular_id', (int) $request->input('extracurricular_id'));
-        }
-
-        if ($request->filled('level')) {
-            $query->where('level', $request->input('level'));
-        }
-
-        if ($request->filled('rank')) {
-            $query->where('rank', $request->input('rank'));
-        }
-
-        return DataTables::eloquent($query)
-            ->addIndexColumn()
-            ->addColumn('achieved_date_formatted', fn (Achievement $achievement) => $achievement->achieved_date ? $achievement->achieved_date->format('d M Y') : '-')
-            ->addColumn('extracurricular_badge', fn (Achievement $achievement) => view('admin.achievements.partials.extracurricular', compact('achievement'))->render())
-            ->addColumn('event_with_description', fn (Achievement $achievement) => view('admin.achievements.partials.event', compact('achievement'))->render())
-            ->addColumn('level_badge', fn (Achievement $achievement) => view('admin.achievements.partials.level', compact('achievement'))->render())
-            ->addColumn('rank_badge', fn (Achievement $achievement) => view('admin.achievements.partials.rank', compact('achievement'))->render())
-            ->addColumn('action', fn (Achievement $achievement) => view('admin.achievements.partials.actions', compact('achievement'))->render())
-            ->rawColumns(['extracurricular_badge', 'event_with_description', 'level_badge', 'rank_badge', 'action'])
-            ->filter(function ($query) use ($request) {
-                $search = $request->input('search.value');
-
-                if (blank($search)) {
-                    return;
-                }
-
-                $query->where(function ($q) use ($search) {
-                    $q->where('event_name', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%")
-                        ->orWhere('level', 'like', "%{$search}%")
-                        ->orWhere('rank', 'like', "%{$search}%")
-                        ->orWhereHas('extracurricular', fn ($eq) => $eq->where('name', 'like', "%{$search}%"));
-                });
-            })
-            ->toJson();
     }
 
     /**

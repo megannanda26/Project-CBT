@@ -1,27 +1,31 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="  min-h-[90vh] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="min-h-[90vh] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     {{-- Header Section --}}
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Rekap Kehadiran Presensi</h1>
-            <p class="text-sm text-slate-600 mt-1">Pantau riwayat absensi dan persentase kehadiran Anda pada kegiatan ekskul.</p>
+            <p class="text-sm text-slate-600 mt-1">Pantau riwayat absensi dan persentase kehadiran Anda pada seluruh ekskul yang diikuti.</p>
         </div>
-        @if ($student && $student->extracurricular && $student->registration_status === 'accepted')
-            <form action="{{ route('student.extracurriculars.leave') }}" method="POST"
-                onsubmit="return confirm('Apakah Anda yakin ingin mengajukan keluar dari ekstrakurikuler ini?');"
-                class="inline">
-                @csrf
-                <button type="submit"
-                    class="inline-flex items-center px-4 py-2 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">
-                    🚪 Mengajukan Keluar
-                </button>
+
+        @if ($student && $enrolledExtracurriculars->isNotEmpty())
+            <form method="GET" action="{{ route('student.attendances.index') }}" class="flex items-center gap-2">
+                <label for="extracurricular_id" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter Ekskul:</label>
+                <select name="extracurricular_id" id="extracurricular_id" onchange="this.form.submit()"
+                    class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">Semua Ekskul Aktif</option>
+                    @foreach ($enrolledExtracurriculars as $ekskul)
+                        <option value="{{ $ekskul->id }}" @selected($selectedExtracurricularId === $ekskul->id)>
+                            {{ $ekskul->name }}
+                        </option>
+                    @endforeach
+                </select>
             </form>
         @endif
     </div>
 
-    @if ($student && $student->extracurricular && $student->registration_status === 'accepted')
+    @if ($student && $enrolledExtracurriculars->isNotEmpty())
         {{-- Statistik Presensi Cards --}}
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-8">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
@@ -70,7 +74,7 @@
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
                 <h2 class="font-bold text-slate-800 text-base">Riwayat Absensi Pertemuan</h2>
                 <span class="text-xs font-medium text-slate-500">
-                    Ekskul: <strong>{{ $student->extracurricular->name }}</strong>
+                    {{ $enrolledExtracurriculars->count() }} Ekskul Aktif
                 </span>
             </div>
 
@@ -80,6 +84,7 @@
                         <tr>
                             <th class="px-6 py-4 w-12">No</th>
                             <th class="px-6 py-4">Tanggal Pertemuan</th>
+                            <th class="px-6 py-4">Ekstrakurikuler</th>
                             <th class="px-6 py-4">Materi / Agenda</th>
                             <th class="px-6 py-4 text-center">Status Kehadiran</th>
                             <th class="px-6 py-4">Keterangan</th>
@@ -93,6 +98,11 @@
                                 </td>
                                 <td class="px-6 py-4 font-semibold text-slate-900 whitespace-nowrap">
                                     {{ $item->activity && $item->activity->activity_date ? $item->activity->activity_date->format('d M Y') : '-' }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                        {{ $item->activity?->extracurricular?->name ?? '-' }}
+                                    </span>
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="font-bold text-slate-800">{{ $item->activity->title ?? '-' }}</div>
@@ -123,7 +133,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-slate-400">
+                                <td colspan="6" class="px-6 py-12 text-center text-slate-400">
                                     Belum ada catatan presensi pertemuan yang tercatat.
                                 </td>
                             </tr>

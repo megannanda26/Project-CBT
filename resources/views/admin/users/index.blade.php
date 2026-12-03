@@ -117,12 +117,7 @@
 </div>
 @endsection
 
-@push('styles')
-    @include('admin.partials.datatables-styles')
-@endpush
-
 @push('scripts')
-    @include('admin.partials.datatables-libraries')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             let currentRole = @json($role);
@@ -131,7 +126,7 @@
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: @json(route('admin.users.data')),
+                    url: @json(route('admin.users.index')),
                     data: function (d) {
                         d.role = currentRole;
                         d.grade_class = $('#filter-kelas').val();

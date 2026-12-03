@@ -96,12 +96,7 @@
 </div>
 @endsection
 
-@push('styles')
-    @include('admin.partials.datatables-styles')
-@endpush
-
 @push('scripts')
-    @include('admin.partials.datatables-libraries')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             let currentStatus = @json($status);
@@ -110,7 +105,7 @@
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: @json(route('admin.registrations.data')),
+                    url: @json(route('admin.registrations.index')),
                     data: function (d) {
                         d.status = currentStatus;
                         d.extracurricular_id = $('#filter-ekskul').val();

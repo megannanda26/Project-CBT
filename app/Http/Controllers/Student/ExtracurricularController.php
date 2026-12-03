@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -22,25 +23,60 @@ class ExtracurricularController extends Controller
         $requestedCategory = trim((string) $request->query('category', ''));
         $selectedCategory = in_array($requestedCategory, $categories, true) ? $requestedCategory : null;
 
+        $subCategories = Extracurricular::query()
+            ->whereNotNull('sub_category')
+            ->where('sub_category', '!=', '')
+            ->distinct()
+            ->orderBy('sub_category')
+            ->pluck('sub_category');
+
+        $requestedSubCategory = trim((string) $request->query('sub_category', ''));
+        $selectedSubCategory = $subCategories->contains($requestedSubCategory) ? $requestedSubCategory : null;
+
         $extracurriculars = Extracurricular::with('instructor')
-            ->withCount('students')
+            ->withCount([
+                'students' => fn (Builder $q) => $q->where('extracurricular_student.registration_status', 'accepted'),
+            ])
             ->when($selectedCategory !== null, function (Builder $query) use ($selectedCategory): void {
                 $query->where('category', $selectedCategory);
+            })
+            ->when($selectedSubCategory !== null, function (Builder $query) use ($selectedSubCategory): void {
+                $query->where('sub_category', $selectedSubCategory);
             })
             ->get();
 
         $student = Auth::user()?->student;
+        $enrollmentsByEkskul = collect();
+        $eligibility = [];
+        $checklist = [];
+
+        if ($student) {
+            $student->enrollMandatoryPramuka();
+            $student->load('enrollments.extracurricular');
+
+            $enrollmentsByEkskul = $student->enrollments->keyBy('extracurricular_id');
+            $checklist = $student->mandatoryChecklist();
+
+            foreach ($extracurriculars as $ekskul) {
+                $eligibility[$ekskul->id] = $student->canApplyTo($ekskul);
+            }
+        }
 
         return view('student.extracurriculars.index', compact(
             'extracurriculars',
             'student',
             'categories',
-            'selectedCategory'
+            'selectedCategory',
+            'subCategories',
+            'selectedSubCategory',
+            'enrollmentsByEkskul',
+            'eligibility',
+            'checklist'
         ));
     }
 
     /**
-     * Pengajuan pendaftaran siswa ke suatu ekstrakurikuler.
+     * Pengajuan pendaftaran siswa ke suatu ekstrakurikuler sesuai aturan kategori wajib.
      */
     public function apply(Extracurricular $extracurricular): RedirectResponse
     {
@@ -49,64 +85,93 @@ class ExtracurricularController extends Controller
         // Ambil profil data siswa, atau buat otomatis jika belum ada
         $student = $user->student ?? Student::create([
             'user_id' => $user->id,
-            'nis' => 'NIS-'.str_pad($user->id, 5, '0', STR_PAD_LEFT),
+            'nis' => 'NIS-'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
             'full_name' => $user->name,
-            'grade_class' => 'XI',
+            'grade_class' => '-',
             'gender' => 'L',
         ]);
 
-        // Cek jika siswa sudah terdaftar dan diterima di suatu ekskul
-        if ($student->registration_status === 'accepted' && $student->extracurricular_id) {
-            return back()->with('error', 'Anda sudah aktif terdaftar di ekstrakurikuler '.$student->extracurricular->name.'.');
+        $student->load('enrollments.extracurricular');
+        $eligibility = $student->canApplyTo($extracurricular);
+
+        if (! $eligibility['allowed']) {
+            return back()->with('error', $eligibility['reason']);
         }
 
-        // Update pilihan ekskul dan set status menjadi pending
-        $student->update([
-            'extracurricular_id' => $extracurricular->id,
-            'registration_status' => 'pending',
-            'registered_at' => now(),
-        ]);
+        $isMandatoryGradeTenPramuka = $extracurricular->isPramuka() && $student->gradeLevel() === 10;
+        $status = $isMandatoryGradeTenPramuka ? 'accepted' : 'pending';
+
+        ExtracurricularStudent::updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'extracurricular_id' => $extracurricular->id,
+            ],
+            [
+                'registration_status' => $status,
+                'registered_at' => now(),
+            ]
+        );
+
+        if ($isMandatoryGradeTenPramuka) {
+            return redirect()->route('student.dashboard')
+                ->with('success', 'Anda telah terdaftar otomatis pada ekskul wajib Pramuka!');
+        }
 
         return redirect()->route('student.dashboard')
             ->with('success', 'Pendaftaran ke ekskul '.$extracurricular->name.' berhasil diajukan! Menunggu persetujuan pembina/admin.');
     }
 
     /**
-     * Ajukan permintaan keluar dari ekstrakurikuler yang sedang diikuti.
+     * Ajukan permintaan keluar dari ekstrakurikuler tertentu yang sedang diikuti.
      */
-    public function requestLeave(): RedirectResponse
+    public function requestLeave(Extracurricular $extracurricular): RedirectResponse
     {
-        $user = Auth::user();
-        $student = $user->student;
+        $student = Auth::user()->student;
 
-        if (! $student || $student->registration_status !== 'accepted' || ! $student->extracurricular_id) {
-            return back()->with('error', 'Anda tidak sedang aktif terdaftar di ekstrakurikuler mana pun.');
+        if (! $student) {
+            return back()->with('error', 'Data profil siswa tidak ditemukan.');
         }
 
-        $student->update([
+        $enrollment = $student->enrollments()
+            ->where('extracurricular_id', $extracurricular->id)
+            ->first();
+
+        if (! $enrollment || $enrollment->registration_status !== 'accepted') {
+            return back()->with('error', 'Anda tidak sedang aktif terdaftar di ekstrakurikuler '.$extracurricular->name.'.');
+        }
+
+        if ($extracurricular->isPramuka() && $student->gradeLevel() === 10) {
+            return back()->with('error', 'Ekstrakurikuler Pramuka bersifat wajib bagi siswa kelas X sehingga tidak dapat diajukan keluar.');
+        }
+
+        $enrollment->update([
             'registration_status' => 'exit_request',
         ]);
 
         return redirect()->route('student.dashboard')
-            ->with('success', 'Pengajuan keluar dari ekskul '.$student->extracurricular->name.' berhasil diajukan! Menunggu persetujuan pembina/admin.');
+            ->with('success', 'Pengajuan keluar dari ekskul '.$extracurricular->name.' berhasil diajukan! Menunggu persetujuan pembina/admin.');
     }
 
     /**
-     * Batalkan pendaftaran yang masih berstatus pending.
+     * Batalkan pendaftaran ekskul tertentu yang masih berstatus pending.
      */
-    public function cancel(): RedirectResponse
+    public function cancel(Extracurricular $extracurricular): RedirectResponse
     {
-        $user = Auth::user();
-        $student = $user->student;
+        $student = Auth::user()->student;
 
-        if ($student && $student->registration_status === 'pending') {
-            $student->update([
-                'extracurricular_id' => null,
-                'registration_status' => 'pending',
-                'registered_at' => null,
-            ]);
+        if (! $student) {
+            return back()->with('error', 'Tidak ada pengajuan yang dapat dibatalkan.');
+        }
 
-            return back()->with('success', 'Pengajuan pendaftaran berhasil dibatalkan.');
+        $enrollment = $student->enrollments()
+            ->where('extracurricular_id', $extracurricular->id)
+            ->where('registration_status', 'pending')
+            ->first();
+
+        if ($enrollment) {
+            $enrollment->delete();
+
+            return back()->with('success', 'Pengajuan pendaftaran ke '.$extracurricular->name.' berhasil dibatalkan.');
         }
 
         return back()->with('error', 'Tidak ada pengajuan yang dapat dibatalkan.');

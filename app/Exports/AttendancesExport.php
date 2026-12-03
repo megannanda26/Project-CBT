@@ -24,8 +24,10 @@ class AttendancesExport implements FromCollection, WithHeadings, WithMapping, Sh
      */
     public function collection(): \Illuminate\Support\Enumerable
     {
-        return Student::where('extracurricular_id', $this->activity->extracurricular_id)
-            ->where('registration_status', 'accepted')
+        return Student::whereHas('extracurriculars', function ($query): void {
+            $query->where('extracurriculars.id', $this->activity->extracurricular_id)
+                ->where('extracurricular_student.registration_status', 'accepted');
+        })
             ->orderBy('full_name')
             ->get();
     }

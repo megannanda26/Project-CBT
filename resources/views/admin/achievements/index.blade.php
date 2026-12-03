@@ -78,19 +78,14 @@
 </div>
 @endsection
 
-@push('styles')
-    @include('admin.partials.datatables-styles')
-@endpush
-
 @push('scripts')
-    @include('admin.partials.datatables-libraries')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const table = $('#achievements-table').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: @json(route('admin.achievements.data')),
+                    url: @json(route('admin.achievements.index')),
                     data: function (d) {
                         d.extracurricular_id = $('#filter-ekskul').val();
                         d.level = $('#filter-tingkat').val();

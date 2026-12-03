@@ -33,22 +33,42 @@
             </div>
 
             {{-- Kategori Ekskul --}}
-            <div>
-                <label for="category" class="block text-sm font-semibold text-slate-700">Kategori Ekstrakurikuler <span class="text-rose-500">*</span></label>
-                <div class="mt-1.5">
-                    <select name="category" id="category" required
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white @error('category') border-rose-500 @enderror">
-                        <option value="" disabled @selected(old('category') === null)>-- Pilih Kategori Ekskul --</option>
-                        @foreach (\App\Models\Extracurricular::CATEGORY_OPTIONS as $categoryOption)
-                            <option value="{{ $categoryOption }}" @selected(old('category') === $categoryOption)>
-                                {{ $categoryOption }}
-                            </option>
-                        @endforeach
-                    </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="category" class="block text-sm font-semibold text-slate-700">Kategori Utama <span class="text-rose-500">*</span></label>
+                    <div class="mt-1.5">
+                        <select name="category" id="category" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white @error('category') border-rose-500 @enderror">
+                            <option value="" disabled @selected(old('category') === null)>-- Pilih Kategori Utama --</option>
+                            @foreach (\App\Models\Extracurricular::CATEGORY_OPTIONS as $categoryOption)
+                                <option value="{{ $categoryOption }}" @selected(old('category') === $categoryOption)>
+                                    {{ $categoryOption }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @error('category')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
-                @error('category')
-                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                @enderror
+
+                <div>
+                    <label for="sub_category" class="block text-sm font-semibold text-slate-700">Sub-Kategori <span class="text-xs font-normal text-slate-400">(Opsional)</span></label>
+                    <div class="mt-1.5">
+                        <select name="sub_category" id="sub_category"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white @error('sub_category') border-rose-500 @enderror">
+                            <option value="">-- Tidak Ada / Umum --</option>
+                            @foreach (\App\Models\Extracurricular::SUB_CATEGORY_OPTIONS as $subCategoryOption)
+                                <option value="{{ $subCategoryOption }}" @selected(old('sub_category') === $subCategoryOption)>
+                                    {{ $subCategoryOption }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @error('sub_category')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             {{-- Jadwal Rutin --}}

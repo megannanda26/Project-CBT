@@ -89,6 +89,8 @@ class ProfileController extends Controller
                 'grade_class' => trim($validated['grade_class']),
                 'phone_number' => $phone !== '' ? $phone : null,
             ]);
+
+            $student->enrollMandatoryPramuka();
         });
 
         $message = ! empty($validated['password'])

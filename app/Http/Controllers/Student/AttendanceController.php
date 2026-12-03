@@ -10,15 +10,17 @@ use Illuminate\View\View;
 class AttendanceController extends Controller
 {
     /**
-     * Tampilkan rekapitulasi kehadiran siswa pada ekskul yang diikutinya.
+     * Tampilkan rekapitulasi kehadiran siswa pada seluruh ekskul yang diikutinya.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $student = auth()->user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return view('student.attendances.index', [
                 'student' => null,
+                'enrolledExtracurriculars' => collect(),
+                'selectedExtracurricularId' => null,
                 'attendances' => collect(),
                 'summary' => [
                     'total' => 0,
@@ -31,12 +33,30 @@ class AttendanceController extends Controller
             ]);
         }
 
-        $allAttendances = Attendance::where('student_id', $student->id)->get();
+        $enrolledExtracurriculars = $student->extracurriculars()
+            ->wherePivot('registration_status', 'accepted')
+            ->orderBy('name')
+            ->get();
 
-        $attendances = Attendance::where('student_id', $student->id)
+        $requestedExtracurricularId = $request->integer('extracurricular_id') ?: null;
+        $selectedExtracurricularId = $enrolledExtracurriculars->contains('id', $requestedExtracurricularId)
+            ? $requestedExtracurricularId
+            : null;
+
+        $baseQuery = Attendance::where('student_id', $student->id)
+            ->when($selectedExtracurricularId !== null, function ($query) use ($selectedExtracurricularId): void {
+                $query->whereHas('activity', function ($aq) use ($selectedExtracurricularId): void {
+                    $aq->where('extracurricular_id', $selectedExtracurricularId);
+                });
+            });
+
+        $allAttendances = (clone $baseQuery)->get();
+
+        $attendances = (clone $baseQuery)
             ->with(['activity.extracurricular'])
             ->latest()
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
         $total = $allAttendances->count();
         $hadir = $allAttendances->where('status', 'hadir')->count();
@@ -50,6 +70,12 @@ class AttendanceController extends Controller
             'percentage' => $total > 0 ? round(($hadir / $total) * 100) : 0,
         ];
 
-        return view('student.attendances.index', compact('student', 'attendances', 'summary'));
+        return view('student.attendances.index', compact(
+            'student',
+            'enrolledExtracurriculars',
+            'selectedExtracurricularId',
+            'attendances',
+            'summary'
+        ));
     }
 }

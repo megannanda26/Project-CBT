@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,22 +25,29 @@ class AdminUserDataTableTest extends TestCase
             'role' => 'student',
         ]);
 
-        Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'nis' => $nis,
             'full_name' => $name,
             'grade_class' => $gradeClass,
             'gender' => 'L',
-            'extracurricular_id' => $extracurricular?->id,
-            'registration_status' => 'pending',
         ]);
+
+        if ($extracurricular) {
+            ExtracurricularStudent::create([
+                'student_id' => $student->id,
+                'extracurricular_id' => $extracurricular->id,
+                'registration_status' => 'pending',
+                'registered_at' => now(),
+            ]);
+        }
 
         return $user;
     }
 
     public function test_guest_cannot_access_users_data(): void
     {
-        $this->get(route('admin.users.data'))->assertRedirect(route('login'));
+        $this->get(route('admin.users.index'))->assertRedirect(route('login'));
     }
 
     public function test_student_cannot_access_users_data(): void
@@ -47,7 +55,7 @@ class AdminUserDataTableTest extends TestCase
         $student = User::factory()->create(['role' => 'student']);
 
         $this->actingAs($student)
-            ->get(route('admin.users.data'))
+            ->get(route('admin.users.index'))
             ->assertForbidden();
     }
 
@@ -68,7 +76,7 @@ class AdminUserDataTableTest extends TestCase
         $this->makeStudent('Budi Santoso', '10245001', 'XI RPL 1');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data'));
+            ->getJson(route('admin.users.index'));
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -94,7 +102,7 @@ class AdminUserDataTableTest extends TestCase
         $this->makeStudent('Budi Santoso', '10245001', 'XI', $basket);
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data'));
+            ->getJson(route('admin.users.index'));
 
         $response->assertOk();
 
@@ -116,7 +124,7 @@ class AdminUserDataTableTest extends TestCase
         $this->makeStudent('Siswa XII', '10245002', 'XII RPL 2');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data', ['grade_class' => 'XI RPL 1']));
+            ->getJson(route('admin.users.index', ['grade_class' => 'XI RPL 1']));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsTotal'));
@@ -142,7 +150,7 @@ class AdminUserDataTableTest extends TestCase
         $this->makeStudent('Anggota Volly', '10245002', 'XI RPL 1', $volly);
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data', ['extracurricular_id' => $basket->id]));
+            ->getJson(route('admin.users.index', ['extracurricular_id' => $basket->id]));
 
         $response->assertOk();
         $this->assertSame(2, $response->json('recordsTotal'));
@@ -159,7 +167,7 @@ class AdminUserDataTableTest extends TestCase
         $this->makeStudent('Siti Aminah', '10245002', 'XI RPL 1');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data', ['search' => ['value' => '10245001']]));
+            ->getJson(route('admin.users.index', ['search' => ['value' => '10245001']]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -189,7 +197,7 @@ class AdminUserDataTableTest extends TestCase
         ])->values()->all();
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.users.data', [
+            ->getJson(route('admin.users.index', [
                 'draw' => 1,
                 'start' => 0,
                 'length' => 10,

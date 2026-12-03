@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,11 +49,17 @@ class AdminExtracurricularDataTableTest extends TestCase
         return User::factory()->create(['role' => 'admin']);
     }
 
-    private function makeExtracurricular(string $name, string $category = 'Olahraga', string $schedule = 'Senin, 15:30 - 17:00', ?User $instructor = null): Extracurricular
-    {
+    private function makeExtracurricular(
+        string $name,
+        string $category = Extracurricular::CATEGORY_EXTRACURRICULAR,
+        string $schedule = 'Senin, 15:30 - 17:00',
+        ?User $instructor = null,
+        ?string $subCategory = 'Olahraga'
+    ): Extracurricular {
         return Extracurricular::create([
             'name' => $name,
             'category' => $category,
+            'sub_category' => $subCategory,
             'schedule' => $schedule,
             'user_id' => $instructor?->id,
         ]);
@@ -62,26 +69,31 @@ class AdminExtracurricularDataTableTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'student']);
 
-        Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'nis' => $nis,
             'full_name' => 'Siswa '.$nis,
             'grade_class' => 'XI RPL 1',
             'gender' => 'L',
+        ]);
+
+        ExtracurricularStudent::create([
+            'student_id' => $student->id,
             'extracurricular_id' => $extracurricular->id,
             'registration_status' => 'accepted',
+            'registered_at' => now(),
         ]);
     }
 
     public function test_guest_cannot_access_extracurricular_data(): void
     {
-        $this->get(route('admin.extracurriculars.data'))->assertRedirect(route('login'));
+        $this->get(route('admin.extracurriculars.index'))->assertRedirect(route('login'));
     }
 
     public function test_student_cannot_access_extracurricular_data(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'student']))
-            ->get(route('admin.extracurriculars.data'))
+            ->get(route('admin.extracurriculars.index'))
             ->assertForbidden();
     }
 
@@ -101,7 +113,7 @@ class AdminExtracurricularDataTableTest extends TestCase
         $this->makeExtracurricular('Basket');
 
         $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.extracurriculars.data'))
+            ->getJson(route('admin.extracurriculars.index'))
             ->assertOk()
             ->assertJsonStructure([
                 'draw',
@@ -117,12 +129,13 @@ class AdminExtracurricularDataTableTest extends TestCase
     {
         $instructor = User::factory()->create(['name' => 'Pak Pembina', 'role' => 'instructor']);
 
-        $this->makeExtracurricular('Basket', 'Olahraga', 'Senin, 15:30 - 17:00', $instructor);
-        $this->makeExtracurricular('Paduan Suara', 'Seni & Budaya', 'Rabu, 15:30 - 17:00');
+        $this->makeExtracurricular('Basket', Extracurricular::CATEGORY_EXTRACURRICULAR, 'Senin, 15:30 - 17:00', $instructor, 'Olahraga');
+        $this->makeExtracurricular('Paduan Suara', Extracurricular::CATEGORY_SENI_BUDAYA, 'Rabu, 15:30 - 17:00', null, 'Kesenian');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.extracurriculars.data', [
-                'category' => 'Olahraga',
+            ->getJson(route('admin.extracurriculars.index', [
+                'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
+                'sub_category' => 'Olahraga',
                 'schedule' => 'Senin, 15:30 - 17:00',
                 'instructor_id' => $instructor->id,
             ]));
@@ -138,7 +151,7 @@ class AdminExtracurricularDataTableTest extends TestCase
         $this->makeExtracurricular('Paduan Suara');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.extracurriculars.data', ['search' => ['value' => 'Paduan']]));
+            ->getJson(route('admin.extracurriculars.index', ['search' => ['value' => 'Paduan']]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -151,7 +164,7 @@ class AdminExtracurricularDataTableTest extends TestCase
         $this->makeExtracurricular('Basket');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.extracurriculars.data', $this->tableParams(
+            ->getJson(route('admin.extracurriculars.index', $this->tableParams(
                 ['DT_RowIndex', 'name', 'category', 'schedule', 'instructor_id', 'students_count', 'action'],
                 ['column' => 1, 'dir' => 'asc']
             )));
@@ -170,7 +183,7 @@ class AdminExtracurricularDataTableTest extends TestCase
         $this->attachStudent($popular, '10245002');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.extracurriculars.data', $this->tableParams(
+            ->getJson(route('admin.extracurriculars.index', $this->tableParams(
                 ['DT_RowIndex', 'name', 'category', 'schedule', 'instructor_id', 'students_count', 'action'],
                 ['column' => 5, 'dir' => 'desc']
             )));

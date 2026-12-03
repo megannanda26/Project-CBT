@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Activity;
 use App\Models\Attendance;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,20 +31,20 @@ class InstructorActivityDataTableTest extends TestCase
 
     public function test_guest_cannot_access_activities_data(): void
     {
-        $this->get(route('instructor.activities.data'))->assertRedirect(route('login'));
+        $this->get(route('instructor.activities.index'))->assertRedirect(route('login'));
     }
 
     public function test_student_cannot_access_activities_data(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'student']))
-            ->get(route('instructor.activities.data'))
+            ->get(route('instructor.activities.index'))
             ->assertForbidden();
     }
 
     public function test_admin_cannot_access_activities_data(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->get(route('instructor.activities.data'))
+            ->get(route('instructor.activities.index'))
             ->assertForbidden();
     }
 
@@ -71,7 +72,7 @@ class InstructorActivityDataTableTest extends TestCase
         ]);
 
         $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data'))
+            ->getJson(route('instructor.activities.index'))
             ->assertOk()
             ->assertJsonStructure([
                 'draw',
@@ -97,7 +98,7 @@ class InstructorActivityDataTableTest extends TestCase
         Activity::create(['extracurricular_id' => $volly->id, 'title' => 'Latihan Volly', 'activity_date' => '2026-01-11']);
 
         $response = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data', ['extracurricular_id' => $basket->id]));
+            ->getJson(route('instructor.activities.index', ['extracurricular_id' => $basket->id]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -118,8 +119,13 @@ class InstructorActivityDataTableTest extends TestCase
             'full_name' => 'Siswa Test',
             'grade_class' => 'XI RPL 1',
             'gender' => 'L',
+        ]);
+
+        ExtracurricularStudent::create([
+            'student_id' => $student->id,
             'extracurricular_id' => $extracurricular->id,
             'registration_status' => 'accepted',
+            'registered_at' => now(),
         ]);
 
         Attendance::create([
@@ -129,13 +135,13 @@ class InstructorActivityDataTableTest extends TestCase
         ]);
 
         $responseSudah = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data', ['attendance_status' => 'sudah']));
+            ->getJson(route('instructor.activities.index', ['attendance_status' => 'sudah']));
         $responseSudah->assertOk();
         $this->assertSame(1, $responseSudah->json('recordsFiltered'));
         $this->assertStringContainsString('Sudah Diabsen', $responseSudah->json('data.0.title_with_description'));
 
         $responseBelum = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data', ['attendance_status' => 'belum']));
+            ->getJson(route('instructor.activities.index', ['attendance_status' => 'belum']));
         $responseBelum->assertOk();
         $this->assertSame(1, $responseBelum->json('recordsFiltered'));
         $this->assertStringContainsString('Belum Diabsen', $responseBelum->json('data.0.title_with_description'));
@@ -149,7 +155,7 @@ class InstructorActivityDataTableTest extends TestCase
         Activity::create(['extracurricular_id' => $extracurricular->id, 'title' => 'Pertandingan Uji Coba', 'activity_date' => '2026-01-11']);
 
         $response = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data', ['search' => ['value' => 'Passing']]));
+            ->getJson(route('instructor.activities.index', ['search' => ['value' => 'Passing']]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -173,7 +179,7 @@ class InstructorActivityDataTableTest extends TestCase
             ])->values()->all();
 
         $response = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data', [
+            ->getJson(route('instructor.activities.index', [
                 'draw' => 1,
                 'start' => 0,
                 'length' => 10,
@@ -200,7 +206,7 @@ class InstructorActivityDataTableTest extends TestCase
         Activity::create(['extracurricular_id' => $otherEkskul->id, 'title' => 'Aktivitas Orang Lain', 'activity_date' => '2026-01-10']);
 
         $response = $this->actingAs($instructor)
-            ->getJson(route('instructor.activities.data'));
+            ->getJson(route('instructor.activities.index'));
 
         $response->assertOk();
         $this->assertSame(0, $response->json('recordsTotal'));

@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Models\Student;
+use App\Models\ExtracurricularStudent;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -11,7 +11,9 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 class StudentsExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
 {
     protected ?int $extracurricularId;
+
     protected ?string $status;
+
     private int $rowNumber = 0;
 
     public function __construct(?int $extracurricularId = null, ?string $status = null)
@@ -21,12 +23,12 @@ class StudentsExport implements FromCollection, WithHeadings, WithMapping, Shoul
     }
 
     /**
-     * Ambil data siswa yang terdaftar di ekskul.
+     * Ambil data pendaftaran siswa yang terdaftar di ekskul.
      */
     public function collection(): \Illuminate\Support\Enumerable
     {
-        $query = Student::whereNotNull('extracurricular_id')
-            ->with(['extracurricular', 'user']);
+        $query = ExtracurricularStudent::query()
+            ->with(['student.user', 'extracurricular']);
 
         if ($this->extracurricularId) {
             $query->where('extracurricular_id', $this->extracurricularId);
@@ -60,20 +62,21 @@ class StudentsExport implements FromCollection, WithHeadings, WithMapping, Shoul
     /**
      * Mapping baris data Excel.
      */
-    public function map($student): array
+    public function map($registration): array
     {
         $this->rowNumber++;
+        $student = $registration->student;
 
         return [
             $this->rowNumber,
-            $student->nis,
-            $student->full_name,
-            $student->grade_class,
-            $student->gender === 'L' ? 'Laki-laki' : 'Perempuan',
+            $student->nis ?? '-',
+            $student->full_name ?? '-',
+            $student->grade_class ?? '-',
+            ($student?->gender ?? 'L') === 'L' ? 'Laki-laki' : 'Perempuan',
             $student->phone_number ?? '-',
-            $student->extracurricular->name ?? '-',
-            ucfirst($student->registration_status),
-            $student->registered_at ? $student->registered_at->format('d/m/Y H:i') : '-',
+            $registration->extracurricular->name ?? '-',
+            ucfirst($registration->registration_status),
+            $registration->registered_at ? $registration->registered_at->format('d/m/Y H:i') : '-',
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,10 +93,11 @@ class AdminUserImportEnrollmentTest extends TestCase
         $this->assertCount(2, $students);
 
         foreach ($students as $student) {
-            $this->assertSame($extracurricular->id, $student->extracurricular_id);
-            $this->assertSame('accepted', $student->registration_status);
+            $enrollment = $student->enrollments()->where('extracurricular_id', $extracurricular->id)->first();
+            $this->assertNotNull($enrollment);
+            $this->assertSame('accepted', $enrollment->registration_status);
             $this->assertSame('XI', $student->grade_class);
-            $this->assertNotNull($student->registered_at);
+            $this->assertNotNull($enrollment->registered_at);
         }
     }
 
@@ -114,10 +116,8 @@ class AdminUserImportEnrollmentTest extends TestCase
 
         $student = Student::where('nis', '1001')->firstOrFail();
 
-        $this->assertNull($student->extracurricular_id);
-        $this->assertSame('pending', $student->registration_status);
+        $this->assertCount(0, $student->enrollments);
         $this->assertSame('X', $student->grade_class);
-        $this->assertNull($student->registered_at);
     }
 
     public function test_grade_level_is_required_for_student_import(): void
@@ -184,9 +184,10 @@ class AdminUserImportEnrollmentTest extends TestCase
 
         foreach (['1001', '1003'] as $nis) {
             $student = Student::where('nis', $nis)->firstOrFail();
+            $enrollment = $student->enrollments()->where('extracurricular_id', $extracurricular->id)->first();
 
-            $this->assertSame($extracurricular->id, $student->extracurricular_id);
-            $this->assertSame('accepted', $student->registration_status);
+            $this->assertNotNull($enrollment);
+            $this->assertSame('accepted', $enrollment->registration_status);
             $this->assertSame('X', $student->grade_class);
         }
     }

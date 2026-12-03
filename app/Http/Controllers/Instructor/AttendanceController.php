@@ -29,8 +29,10 @@ class AttendanceController extends Controller
         }
 
         // Ambil seluruh siswa yang telah disetujui (accepted) di ekskul ini
-        $students = Student::where('extracurricular_id', $activity->extracurricular_id)
-            ->where('registration_status', 'accepted')
+        $students = Student::whereHas('extracurriculars', function ($query) use ($activity): void {
+            $query->where('extracurriculars.id', $activity->extracurricular_id)
+                ->where('extracurricular_student.registration_status', 'accepted');
+        })
             ->orderBy('full_name')
             ->get();
 

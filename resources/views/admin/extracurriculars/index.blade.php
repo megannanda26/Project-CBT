@@ -35,6 +35,14 @@
                 @endforeach
             </select>
 
+            <select id="filter-sub-kategori"
+                class="px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                <option value="">Semua Sub-Kategori</option>
+                @foreach ($subCategories as $subCategory)
+                    <option value="{{ $subCategory }}">{{ $subCategory }}</option>
+                @endforeach
+            </select>
+
             <select id="filter-jadwal"
                 class="px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                 <option value="">Semua Jadwal</option>
@@ -78,21 +86,17 @@
 </div>
 @endsection
 
-@push('styles')
-    @include('admin.partials.datatables-styles')
-@endpush
-
 @push('scripts')
-    @include('admin.partials.datatables-libraries')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const table = $('#extracurriculars-table').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: @json(route('admin.extracurriculars.data')),
+                    url: @json(route('admin.extracurriculars.index')),
                     data: function (d) {
                         d.category = $('#filter-kategori').val();
+                        d.sub_category = $('#filter-sub-kategori').val();
                         d.schedule = $('#filter-jadwal').val();
                         d.instructor_id = $('#filter-pembina').val();
                     }
@@ -111,12 +115,13 @@
                 language: window.adminDataTableLanguage
             });
 
-            $('#filter-kategori, #filter-jadwal, #filter-pembina').on('change', function () {
+            $('#filter-kategori, #filter-sub-kategori, #filter-jadwal, #filter-pembina').on('change', function () {
                 table.ajax.reload();
             });
 
             $('#filter-reset').on('click', function () {
                 $('#filter-kategori').val('');
+                $('#filter-sub-kategori').val('');
                 $('#filter-jadwal').val('');
                 $('#filter-pembina').val('');
                 table.search('').draw();

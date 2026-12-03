@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularStudent;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,21 +53,26 @@ class AdminRegistrationDataTableTest extends TestCase
     {
         return Extracurricular::create([
             'name' => $name,
-            'category' => 'Olahraga',
+            'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
+            'sub_category' => 'Olahraga',
             'schedule' => 'Senin, 15:30 - 17:00',
         ]);
     }
 
-    private function makeRegistration(string $fullName, string $nis, Extracurricular $extracurricular, string $status = 'pending', ?string $registeredAt = null): Student
+    private function makeRegistration(string $fullName, string $nis, Extracurricular $extracurricular, string $status = 'pending', ?string $registeredAt = null): ExtracurricularStudent
     {
         $user = User::factory()->create(['name' => $fullName, 'role' => 'student']);
 
-        return Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'nis' => $nis,
             'full_name' => $fullName,
             'grade_class' => 'XI RPL 1',
             'gender' => 'L',
+        ]);
+
+        return ExtracurricularStudent::create([
+            'student_id' => $student->id,
             'extracurricular_id' => $extracurricular->id,
             'registration_status' => $status,
             'registered_at' => $registeredAt ?? now(),
@@ -75,13 +81,13 @@ class AdminRegistrationDataTableTest extends TestCase
 
     public function test_guest_cannot_access_registration_data(): void
     {
-        $this->get(route('admin.registrations.data'))->assertRedirect(route('login'));
+        $this->get(route('admin.registrations.index'))->assertRedirect(route('login'));
     }
 
     public function test_student_cannot_access_registration_data(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'student']))
-            ->get(route('admin.registrations.data'))
+            ->get(route('admin.registrations.index'))
             ->assertForbidden();
     }
 
@@ -100,7 +106,7 @@ class AdminRegistrationDataTableTest extends TestCase
         $this->makeRegistration('Budi Santoso', '10245001', $this->makeExtracurricular('Basket'));
 
         $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.registrations.data'))
+            ->getJson(route('admin.registrations.index'))
             ->assertOk()
             ->assertJsonStructure([
                 'draw',
@@ -122,7 +128,7 @@ class AdminRegistrationDataTableTest extends TestCase
         $this->makeRegistration('Pending Basket', '10245003', $basket, 'pending');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.registrations.data', [
+            ->getJson(route('admin.registrations.index', [
                 'status' => 'accepted',
                 'extracurricular_id' => $basket->id,
             ]));
@@ -140,7 +146,7 @@ class AdminRegistrationDataTableTest extends TestCase
         $this->makeRegistration('Siti Aminah', '10245002', $basket);
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.registrations.data', ['search' => ['value' => '10245002']]));
+            ->getJson(route('admin.registrations.index', ['search' => ['value' => '10245002']]));
 
         $response->assertOk();
         $this->assertSame(1, $response->json('recordsFiltered'));
@@ -155,7 +161,7 @@ class AdminRegistrationDataTableTest extends TestCase
         $this->makeRegistration('Ahmad', '10245002', $basket);
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.registrations.data', $this->tableParams(
+            ->getJson(route('admin.registrations.index', $this->tableParams(
                 ['DT_RowIndex', 'full_name', 'extracurricular_id', 'registered_at', 'registration_status', 'action'],
                 ['column' => 1, 'dir' => 'asc']
             )));
@@ -173,7 +179,7 @@ class AdminRegistrationDataTableTest extends TestCase
         $this->makeRegistration('Pendaftar Baru', '10245002', $basket, 'pending', '2026-02-01 08:00:00');
 
         $response = $this->actingAs($this->makeAdmin())
-            ->getJson(route('admin.registrations.data', $this->tableParams(
+            ->getJson(route('admin.registrations.index', $this->tableParams(
                 ['DT_RowIndex', 'full_name', 'extracurricular_id', 'registered_at', 'registration_status', 'action'],
                 ['column' => 3, 'dir' => 'desc']
             )));
