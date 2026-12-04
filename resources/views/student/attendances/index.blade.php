@@ -111,7 +111,7 @@
                                 <td class="px-6 py-4 text-center">
                                     @if ($item->status === 'hadir')
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                                            ✓ Hadir
+                                            Hadir
                                         </span>
                                     @elseif ($item->status === 'izin')
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
@@ -123,7 +123,7 @@
                                         </span>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
-                                            ✕ Alpa
+                                            Alpa
                                         </span>
                                     @endif
                                 </td>
@@ -150,7 +150,6 @@
         </div>
     @else
         <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
-            <div class="text-4xl mb-3">📋</div>
             <h3 class="text-lg font-bold text-slate-800">Anda Belum Terdaftar di Ekskul</h3>
             <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">
                 Untuk dapat melihat rekap presensi pertemuan, pastikan pendaftaran ekstrakurikuler Anda telah diterima oleh pembina/admin sekolah.

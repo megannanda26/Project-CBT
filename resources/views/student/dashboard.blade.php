@@ -24,6 +24,11 @@
             {{ session('error') }}
         </div>
     @endif
+    @error('exit_reason')
+        <div class="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+            {{ $message }}
+        </div>
+    @enderror
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         {{-- Kartu Profil Siswa --}}
@@ -162,6 +167,15 @@
                                         @if ($ekskul)
                                             <h3 class="font-bold text-slate-900 text-base mt-1">{{ $ekskul->name }}</h3>
                                             <p class="text-xs text-slate-600">Jadwal: {{ $ekskul->schedule }}</p>
+                                            @if ($status === 'exit_request' && filled($enrollment?->exit_reason))
+                                                <p class="text-xs text-orange-800 mt-1.5 bg-white/80 px-2.5 py-1.5 rounded-lg border border-orange-200/80">
+                                                    <strong>Alasan keluar:</strong> {{ $enrollment->exit_reason }}
+                                                </p>
+                                            @elseif ($status === 'pending' && filled($enrollment?->registration_reason))
+                                                <p class="text-xs text-amber-900 mt-1.5 bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+                                                    <strong>Alasan daftar:</strong> {{ $enrollment->registration_reason }}
+                                                </p>
+                                            @endif
                                         @else
                                             <p class="text-xs text-slate-500 mt-1">{{ $slot['description'] }}</p>
                                         @endif
@@ -170,19 +184,19 @@
                                     <div class="shrink-0">
                                         @if ($status === 'accepted')
                                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">
-                                                ✓ Siswa Aktif
+                                                Siswa Aktif
                                             </span>
                                         @elseif ($status === 'pending')
                                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-amber-100 text-amber-800">
-                                                ⏳ Menunggu Persetujuan
+                                                 Menunggu Persetujuan
                                             </span>
                                         @elseif ($status === 'exit_request')
                                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-orange-100 text-orange-800">
-                                                🚪 Mengajukan Keluar
+                                                Mengajukan Keluar
                                             </span>
                                         @elseif ($status === 'rejected')
                                             <span class="px-3 py-1 text-xs font-bold rounded-full bg-rose-100 text-rose-800">
-                                                ✕ Ditolak
+                                                Ditolak
                                             </span>
                                         @else
                                             <span class="px-3 py-1 text-xs font-semibold rounded-full bg-slate-200 text-slate-700">
@@ -196,26 +210,27 @@
                                     @if ($status === 'accepted' && $ekskul)
                                         <a href="{{ route('student.attendances.index', ['extracurricular_id' => $ekskul->id]) }}"
                                             class="inline-flex text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-3 py-1.5 rounded-lg border border-indigo-200 shadow-2xs transition-colors">
-                                            📋 Rekap Presensi &rarr;
+                                            Rekap Presensi &rarr;
                                         </a>
 
                                         @if (! $slot['is_mandatory_pramuka'])
-                                            <form action="{{ route('student.extracurriculars.leave', $ekskul->id) }}" method="POST"
-                                                onsubmit="return confirm('Apakah Anda yakin ingin mengajukan keluar dari ekstrakurikuler {{ $ekskul->name }}?');"
-                                                class="inline">
-                                                @csrf
-                                                <button type="submit"
-                                                    class="inline-flex text-xs font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition-colors cursor-pointer">
-                                                    🚪 Mengajukan Keluar
-                                                </button>
-                                            </form>
+                                            <button type="button"
+                                                data-open-leave-modal
+                                                data-leave-url="{{ route('student.extracurriculars.leave', $ekskul->id) }}"
+                                                data-ekskul-name="{{ $ekskul->name }}"
+                                                class="inline-flex text-xs font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition-colors cursor-pointer">
+                                                 Mengajukan Keluar
+                                            </button>
                                         @else
                                             <span class="text-[11px] font-medium text-emerald-700">Wajib diikuti siswa kelas X</span>
                                         @endif
                                     @elseif ($status === 'pending' && $ekskul)
                                         <span class="text-xs text-amber-800">Menunggu verifikasi pembina/admin.</span>
                                         <form action="{{ route('student.extracurriculars.cancel', $ekskul->id) }}" method="POST"
-                                            onsubmit="return confirm('Batalkan pengajuan ke {{ $ekskul->name }}?');"
+                                            data-confirm="Apakah Anda yakin ingin membatalkan pengajuan pendaftaran ke ekstrakurikuler {{ $ekskul->name }}?"
+                                            data-confirm-title="Batalkan Pendaftaran?"
+                                            data-confirm-button="Ya, Batalkan"
+                                            data-confirm-variant="danger"
                                             class="inline">
                                             @csrf
                                             @method('DELETE')
@@ -241,7 +256,6 @@
                     </div>
                 @else
                     <div class="py-12 text-center text-slate-500">
-                        <div class="text-3xl mb-2">⚽</div>
                         <p class="text-sm font-medium text-slate-700">Profil data siswa Anda belum tersedia.</p>
                         <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Klik "Edit Data Diri" untuk melengkapi kelas dan nomor telepon Anda terlebih dahulu.</p>
                     </div>
@@ -457,6 +471,59 @@
     </div>
 </div>
 
+{{-- Modal Alert Konfirmasi & Alasan Mengajukan Keluar Ekskul --}}
+<div id="leave-ekskul-modal" role="dialog" aria-modal="true" aria-labelledby="leave-ekskul-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div data-modal-close="leave-ekskul-modal" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+
+    <div class="relative w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-6">
+        <div class="flex items-start justify-between gap-4 pb-3 mb-4 border-b border-slate-100">
+            <div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 mb-1.5">
+                    Pengajuan Keluar
+                </span>
+                <h2 id="leave-ekskul-modal-title" class="text-lg font-bold text-slate-900">
+                    Keluar dari <span id="leave-modal-ekskul-name" class="text-rose-700"></span>?
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Tuliskan alasan Anda mengajukan keluar untuk ditinjau oleh pembina/admin.
+                </p>
+            </div>
+            <button type="button" data-modal-close="leave-ekskul-modal"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Tutup modal pengajuan keluar">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="leave-ekskul-form" method="POST" action="#" class="space-y-4">
+            @csrf
+            <div>
+                <label for="exit_reason" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    Alasan Mengajukan Keluar <span class="text-rose-500">*</span>
+                </label>
+                <textarea name="exit_reason" id="exit_reason" rows="3" required maxlength="500"
+                    placeholder="Contoh: Jadwal berbenturan dengan kegiatan bimbingan lomba sekolah / ingin berpindah minat ekskul..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500"></textarea>
+                <p class="mt-1 text-[11px] text-slate-400">Maksimal 500 karakter · Status keanggotaan tetap aktif hingga pengajuan disetujui.</p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button" data-modal-close="leave-ekskul-modal"
+                    class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+                    Kirim Pengajuan Keluar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -486,6 +553,21 @@
             changePasswordBtn.addEventListener('click', () => openModal('change-password-modal'));
         }
 
+        const leaveForm = document.getElementById('leave-ekskul-form');
+        const leaveEkskulNameEl = document.getElementById('leave-modal-ekskul-name');
+        const exitReasonInput = document.getElementById('exit_reason');
+
+        document.querySelectorAll('[data-open-leave-modal]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!leaveForm) return;
+                leaveForm.action = btn.getAttribute('data-leave-url');
+                if (leaveEkskulNameEl) leaveEkskulNameEl.textContent = btn.getAttribute('data-ekskul-name') || '';
+                if (exitReasonInput) exitReasonInput.value = '';
+                openModal('leave-ekskul-modal');
+                setTimeout(() => exitReasonInput?.focus(), 50);
+            });
+        });
+
         document.querySelectorAll('[data-modal-close]').forEach((el) => {
             el.addEventListener('click', () => closeModal(el.getAttribute('data-modal-close')));
         });
@@ -494,6 +576,7 @@
             if (event.key === 'Escape') {
                 closeModal('edit-profile-modal');
                 closeModal('change-password-modal');
+                closeModal('leave-ekskul-modal');
             }
         });
 

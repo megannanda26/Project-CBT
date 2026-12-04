@@ -26,7 +26,6 @@
                     <label class="relative flex items-center p-4 border rounded-xl cursor-pointer hover:border-indigo-400 transition-colors {{ old('role', 'student') === 'student' ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white' }}" id="role-card-student">
                         <input type="radio" name="role" value="student" class="sr-only" {{ old('role', 'student') === 'student' ? 'checked' : '' }} onchange="toggleRole('student')">
                         <div class="flex items-center space-x-3">
-                            <span class="text-2xl">👨‍🎓</span>
                             <div>
                                 <div class="font-bold text-sm text-slate-900">Akun Siswa</div>
                                 <div class="text-xs text-slate-500">Akses dashboard siswa & pendaftaran ekskul</div>
@@ -37,7 +36,6 @@
                     <label class="relative flex items-center p-4 border rounded-xl cursor-pointer hover:border-indigo-400 transition-colors {{ old('role') === 'instructor' ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white' }}" id="role-card-instructor">
                         <input type="radio" name="role" value="instructor" class="sr-only" {{ old('role') === 'instructor' ? 'checked' : '' }} onchange="toggleRole('instructor')">
                         <div class="flex items-center space-x-3">
-                            <span class="text-2xl">👨‍🏫</span>
                             <div>
                                 <div class="font-bold text-sm text-slate-900">Akun Instruktur</div>
                                 <div class="text-xs text-slate-500">Akses agenda kegiatan & presensi ekskul</div>
@@ -79,7 +77,6 @@
             {{-- Section Khusus Siswa --}}
             <div id="student-fields" class="space-y-6 pt-4 border-t border-slate-100 {{ old('role', 'student') === 'instructor' ? 'hidden' : '' }}">
                 <div class="flex items-center space-x-2 text-indigo-900 font-bold text-sm">
-                    <span>📋</span>
                     <span>Informasi Data Diri Siswa</span>
                 </div>
 
@@ -148,7 +145,6 @@
             {{-- Informasi Password Default --}}
             <div class="p-4 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 space-y-1">
                 <div class="font-bold flex items-center space-x-1.5">
-                    <span>🔐</span>
                     <span>Ketentuan Password Awal:</span>
                 </div>
                 <div id="password-hint-student" class="{{ old('role', 'student') === 'instructor' ? 'hidden' : '' }}">

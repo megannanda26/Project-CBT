@@ -18,6 +18,8 @@ class ExtracurricularStudent extends Pivot
         'student_id',
         'extracurricular_id',
         'registration_status',
+        'registration_reason',
+        'exit_reason',
         'registered_at',
     ];
 

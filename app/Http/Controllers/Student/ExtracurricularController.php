@@ -33,7 +33,10 @@ class ExtracurricularController extends Controller
         $requestedSubCategory = trim((string) $request->query('sub_category', ''));
         $selectedSubCategory = $subCategories->contains($requestedSubCategory) ? $requestedSubCategory : null;
 
-        $extracurriculars = Extracurricular::with('instructor')
+        $extracurriculars = Extracurricular::with([
+            'instructor',
+            'achievements' => fn ($query) => $query->latest('achieved_date'),
+        ])
             ->withCount([
                 'students' => fn (Builder $q) => $q->where('extracurricular_student.registration_status', 'accepted'),
             ])
@@ -78,8 +81,15 @@ class ExtracurricularController extends Controller
     /**
      * Pengajuan pendaftaran siswa ke suatu ekstrakurikuler sesuai aturan kategori wajib.
      */
-    public function apply(Extracurricular $extracurricular): RedirectResponse
+    public function apply(Request $request, Extracurricular $extracurricular): RedirectResponse
     {
+        $validated = $request->validate([
+            'registration_reason' => ['required', 'string', 'max:500'],
+        ], [
+            'registration_reason.required' => 'Alasan mendaftar ekstrakurikuler wajib diisi.',
+            'registration_reason.max' => 'Alasan mendaftar maksimal 500 karakter.',
+        ]);
+
         $user = Auth::user();
 
         // Ambil profil data siswa, atau buat otomatis jika belum ada
@@ -108,6 +118,8 @@ class ExtracurricularController extends Controller
             ],
             [
                 'registration_status' => $status,
+                'registration_reason' => trim($validated['registration_reason']),
+                'exit_reason' => null,
                 'registered_at' => now(),
             ]
         );
@@ -124,8 +136,15 @@ class ExtracurricularController extends Controller
     /**
      * Ajukan permintaan keluar dari ekstrakurikuler tertentu yang sedang diikuti.
      */
-    public function requestLeave(Extracurricular $extracurricular): RedirectResponse
+    public function requestLeave(Request $request, Extracurricular $extracurricular): RedirectResponse
     {
+        $validated = $request->validate([
+            'exit_reason' => ['required', 'string', 'max:500'],
+        ], [
+            'exit_reason.required' => 'Alasan mengajukan keluar wajib diisi.',
+            'exit_reason.max' => 'Alasan mengajukan keluar maksimal 500 karakter.',
+        ]);
+
         $student = Auth::user()->student;
 
         if (! $student) {
@@ -146,6 +165,7 @@ class ExtracurricularController extends Controller
 
         $enrollment->update([
             'registration_status' => 'exit_request',
+            'exit_reason' => trim($validated['exit_reason']),
         ]);
 
         return redirect()->route('student.dashboard')

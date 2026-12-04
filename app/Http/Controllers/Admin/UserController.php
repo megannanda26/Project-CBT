@@ -98,29 +98,20 @@ class UserController extends Controller
                         ? 'NIS ('.$user->student->nis.')'
                         : 'default (password123)';
 
-                    $confirmReset = htmlspecialchars(
-                        (string) json_encode("Apakah Anda yakin ingin mereset password untuk {$user->name}?\n\nPassword akan direset ke: {$resetTarget}?", JSON_UNESCAPED_UNICODE),
-                        ENT_QUOTES,
-                        'UTF-8'
-                    );
-
-                    $confirmDelete = htmlspecialchars(
-                        (string) json_encode('Apakah Anda yakin ingin menghapus akun '.$user->name.'? Seluruh data terkait akan ikut terhapus.', JSON_UNESCAPED_UNICODE),
-                        ENT_QUOTES,
-                        'UTF-8'
-                    );
+                    $confirmReset = e("Apakah Anda yakin ingin mereset password untuk {$user->name}?\nPassword akan direset ke: {$resetTarget}.");
+                    $confirmDelete = e('Apakah Anda yakin ingin menghapus akun '.$user->name.'? Seluruh data terkait akan ikut terhapus.');
 
                     $btnReset = '<form action="'.route('admin.users.reset-password', $user->id).'" method="POST" '
-                        .'onsubmit="return confirm('.$confirmReset.')" class="inline">'
+                        .'data-confirm="'.$confirmReset.'" data-confirm-title="Reset Password Akun?" data-confirm-button="Ya, Reset PW" data-confirm-variant="warning" class="inline">'
                         .csrf_field()
-                        .'<button type="submit" title="Reset Password" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition-colors">'
+                        .'<button type="submit" title="Reset Password" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition-colors cursor-pointer">'
                         .'<svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>'
                         .'Reset PW</button></form>';
 
                     $btnDelete = '<form action="'.route('admin.users.destroy', $user->id).'" method="POST" '
-                        .'onsubmit="return confirm('.$confirmDelete.')" class="inline">'
+                        .'data-confirm="'.$confirmDelete.'" data-confirm-title="Hapus Akun Pengguna?" data-confirm-button="Ya, Hapus Akun" data-confirm-variant="danger" class="inline">'
                         .csrf_field().method_field('DELETE')
-                        .'<button type="submit" title="Hapus Akun" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors">'
+                        .'<button type="submit" title="Hapus Akun" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors cursor-pointer">'
                         .'<svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>'
                         .'Hapus</button></form>';
 

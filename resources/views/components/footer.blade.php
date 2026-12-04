@@ -4,8 +4,8 @@
             {{-- Identitas Sekolah --}}
             <div class="md:col-span-2 space-y-4">
                 <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-amber-400 font-bold">
-                         <img src="{{ asset('images/smkwikrama2.png') }}" alt="Logo SMK Wikrama" class="w-10 h-10">
+                    <div class="w-11 h-11 rounded-full overflow-hidden shadow-md group-hover:scale-105 transition-transform">
+                        <img src="{{ asset('images/smkwikrama.png') }}" alt="Logo SMK Wikrama" class="w-full h-full object-cover">
                     </div>
                     <div>
                         <h3 class="font-extrabold text-white text-base tracking-wide">SMK WIKRAMA BOGOR</h3>

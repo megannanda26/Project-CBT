@@ -33,7 +33,7 @@
                 </a>
                 <a href="{{ route('achievements.index') }}"
                     class="px-6 py-3.5 bg-white/10 hover:bg-white/15 text-white font-semibold rounded-xl border border-white/20 backdrop-blur-sm transition-all flex items-center space-x-2">
-                    <span>🏆 Galeri Prestasi Siswa</span>
+                    <span> Galeri Prestasi Siswa</span>
                 </a>
             </div>
         </div>
@@ -67,19 +67,15 @@
     $categoryTabs = [
         \App\Models\Extracurricular::CATEGORY_EXTRACURRICULAR => [
             'label' => 'Ekstrakurikuler',
-            'rule' => 'Wajib 1 pilihan untuk seluruh siswa (+ Pramuka wajib otomatis bagi Kelas X).',
         ],
         \App\Models\Extracurricular::CATEGORY_PRODUKTIF => [
             'label' => 'Produktif',
-            'rule' => 'Wajib 1 pilihan pengembangan keahlian jurusan khusus untuk siswa Kelas XI.',
         ],
         \App\Models\Extracurricular::CATEGORY_SENI_BUDAYA => [
             'label' => 'Seni Budaya',
-            'rule' => 'Wajib 1 pilihan apresiasi seni tradisi maupun modern untuk seluruh siswa.',
         ],
         \App\Models\Extracurricular::CATEGORY_KEPUTRIAN => [
             'label' => 'Keputrian',
-            'rule' => 'Wajib 1 pilihan pembinaan karakter & keterampilan khusus siswi perempuan.',
         ],
     ];
     $defaultCategory = array_key_first($categoryTabs);
@@ -121,10 +117,7 @@
             class="{{ $isActivePanel ? '' : 'hidden' }}">
 
             {{-- Info Ketentuan Kategori & Link Filter Katalog --}}
-            <div class="mb-6 px-4 py-3 rounded-xl bg-blue-50/70 border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-xs sm:text-sm text-blue-950">
-                    <span><strong>Ketentuan {{ $meta['label'] }}:</strong> {{ $meta['rule'] }}</span>
-                </div>
+            <div class="mb-6 px-4 py-3 rounded-xl bg-blue-50/70 border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-end gap-2">
                 <a href="{{ route('student.extracurriculars.index', ['category' => $categoryKey]) }}"
                     class="text-xs font-bold text-blue-900 hover:text-blue-700 inline-flex items-center gap-1 whitespace-nowrap">
                     <span>Lihat Semua {{ $meta['label'] }}</span>
@@ -134,7 +127,10 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 @forelse ($items as $ekskul)
-                    <div class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group overflow-hidden">
+                    <div role="button" tabindex="0"
+                        data-extracurricular-card
+                        data-extracurricular='@json($ekskul->toModalPayload())'
+                        class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md hover:border-blue-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between group overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-900">
                         {{-- Background Image dengan gradasi fade halus ke bawah --}}
                         @if ($ekskul->image)
                             <div class="absolute inset-x-0 top-0 h-44 pointer-events-none overflow-hidden z-0">
@@ -148,42 +144,48 @@
                         {{-- Konten Utama Card --}}
                         <div class="relative z-10 flex flex-col justify-between h-full">
                             <div>
-                                <div class="flex items-center justify-between gap-2 {{ $ekskul->image ? 'mb-20' : '' }}">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50/95 text-blue-900 border border-blue-200 backdrop-blur-xs">
-                                        {{ $ekskul->category }}
-                                    </span>
-                                    @if ($ekskul->sub_category)
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100/95 text-slate-700 border border-slate-200 backdrop-blur-xs">
-                                            {{ $ekskul->sub_category }}
-                                        </span>
-                                    @endif
-                                </div>
+                                {{-- Spacer agar judul turun tepat ke bawah area gambar (h-44 = 11rem / 176px) --}}
+                                @if ($ekskul->image)
+                                    <div class="h-36"></div>
+                                @endif
 
-                                <h3 class="text-2xl font-bold text-slate-900 mt-4 group-hover:text-blue-900 transition-colors">
+                                <h3 class="text-2xl font-bold text-slate-900 {{ $ekskul->image ? 'mt-2' : '' }} group-hover:text-blue-900 transition-colors">
                                     {{ $ekskul->name }}
                                 </h3>
 
-                                <p class="text-xs sm:text-sm text-slate-500 mt-2 line-clamp-3 leading-relaxed">
-                                    {{ $ekskul->description ?? 'Kegiatan pengembangan bakat, keterampilan, dan karakter siswa SMK Wikrama Bogor.' }}
-                                </p>
-
-                                <div class="mt-5 pt-4 border-t border-slate-100 space-y-2 text-xs sm:text-sm text-slate-600">
-                                    <div class="flex items-center space-x-2">
-                                        <span class="text-blue-900">🗓️</span>
-                                        <span><strong class="text-slate-700">Jadwal:</strong> {{ $ekskul->schedule }}</span>
+                                <div class="mt-1 pt-2 border-t border-slate-100 space-y-2 text-xs sm:text-sm text-slate-600">
+                                    {{-- Baris Jadwal + Tag Ekstrakurikuler --}}
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="truncate"><strong class="text-slate-700">Jadwal:</strong> {{ $ekskul->schedule }}</span>
+                                        <span class="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                                            {{ $meta['label'] ?? 'Ekstrakurikuler' }}
+                                        </span>
                                     </div>
-                                    <div class="flex items-center space-x-2">
-                                        <span class="text-blue-900">👤</span>
-                                        <span><strong class="text-slate-700">Pembina:</strong> {{ $ekskul->instructor->name ?? 'Belum ditentukan' }}</span>
+
+                                    {{-- Baris Pembina + Tag Olahraga (sub_category) --}}
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="truncate"><strong class="text-slate-700">Pembina:</strong> {{ $ekskul->instructor->name ?? 'Belum ditentukan' }}</span>
+                                        @if ($ekskul->sub_category)
+                                            <span class="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                                {{ $ekskul->sub_category }}
+                                            </span>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="mt-6 pt-4 border-t border-slate-100">
-                                <a href="{{ route('student.extracurriculars.index', ['category' => $ekskul->category]) }}"
-                                    class="w-full inline-flex justify-center items-center py-3.5 px-4 text-xs sm:text-sm font-bold rounded-full bg-blue-900 hover:bg-blue-800 text-white shadow-sm transition-colors">
-                                    {{ auth()->check() && auth()->user()->isStudent() ? 'Daftar Sekarang' : 'Lihat Selengkapnya' }}
-                                </a>
+                            <div class="mt-4 pt-4 border-t border-slate-100">
+                                @if (auth()->check() && auth()->user()->isStudent())
+                                    <a href="{{ route('student.extracurriculars.index', ['category' => $ekskul->category]) }}"
+                                        class="w-full inline-flex justify-center items-center py-3.5 px-4 text-xs sm:text-sm font-bold rounded-full bg-blue-900 hover:bg-blue-800 text-white shadow-sm transition-colors">
+                                        Daftar Sekarang
+                                    </a>
+                                @else
+                                    <button type="button" data-open-extracurricular-detail
+                                        class="w-full inline-flex justify-center items-center py-3.5 px-4 text-xs sm:text-sm font-bold rounded-full bg-blue-900 hover:bg-blue-800 text-white shadow-sm transition-colors cursor-pointer">
+                                        Lihat Selengkapnya
+                                    </button>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -212,28 +214,31 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             @forelse ($achievements as $prestasi)
-                <div class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden">
+                <div role="button" tabindex="0"
+                    data-achievement-card
+                    data-achievement='@json($prestasi->toModalPayload())'
+                    class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md hover:border-blue-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-900">
                     {{-- Background Image dengan gradasi fade halus di bagian atas --}}
                     @if ($prestasi->image)
                         <div class="absolute inset-x-0 top-0 h-44 pointer-events-none overflow-hidden z-0">
-                            <img src="{{ Storage::url($prestasi->image) }}" alt="{{ $prestasi->event_name }}" class="w-full h-full object-cover">
+                            <img src="{{ Storage::url($prestasi->image) }}" alt="{{ $prestasi->event_name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute inset-0 bg-gradient-to-b from-transparent via-white/70 to-white"></div>
                         </div>
                     @endif
 
                     {{-- Konten Utama Card --}}
-                    <div class="relative z-10 flex flex-col justify-between h-full">
+                    <div class="relative z-10 h-full">
                         <div>
                             <div class="flex justify-between items-start gap-2 mb-3">
                                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50/95 text-amber-800 border border-amber-200 shadow-sm backdrop-blur-sm">
-                                    🏆 {{ $prestasi->rank }}
+                                    {{ $prestasi->rank }}
                                 </span>
                                 <span class="text-xs text-slate-400 font-medium">
                                     {{ $prestasi->achieved_date ? $prestasi->achieved_date->format('d M Y') : '' }}
                                 </span>
                             </div>
 
-                            <h3 class="font-bold text-slate-900 text-base line-clamp-2">
+                            <h3 class="font-bold text-slate-900 group-hover:text-blue-900 transition-colors text-base line-clamp-2">
                                 {{ $prestasi->event_name }}
                             </h3>
 
@@ -245,14 +250,12 @@
                                     Tingkat {{ $prestasi->level }}
                                 </span>
                             </div>
-
-                            <p class="text-xs text-slate-500 mt-3 line-clamp-2">
-                                {{ $prestasi->description ?? 'Prestasi membanggakan dari perwakilan siswa SMK Wikrama.' }}
-                            </p>
                         </div>
 
-                        <div class="mt-5 pt-3 border-t border-slate-100 text-[11px] text-amber-600 font-semibold">
-                            ★ Raihan Resmi Sekolah
+                        <div class="mt-5 pt-3 border-t border-slate-100 flex items-center justify-end text-[11px]">
+                            <span class="text-blue-900 font-bold group-hover:translate-x-0.5 transition-transform">
+                                Lihat Detail &rarr;
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -261,7 +264,6 @@
                     Belum ada prestasi yang ditambahkan.
                 </div>
             @endforelse
-            
         </div>
 
         <div class="text-center mt-10">
@@ -273,6 +275,87 @@
         </div>
     </div>
 </div>
+
+{{-- SPOTLIGHT SISWA BERPRESTASI --}}
+@if ($topStudents->isNotEmpty())
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-b border-slate-200/80">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-amber-600">Spotlight Juara</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+            Siswa Berprestasi Unggulan
+        </h2>
+        <p class="text-sm text-slate-600 mt-2">
+            Deretan siswa-siswi terbaik dengan raihan kejuaraan terbanyak dan tingkat kompetisi tertinggi di SMK Wikrama Bogor.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 flex justify-center">
+        @foreach ($topStudents as $index => $student)
+            @php
+                $bestAchievement = $student->rankedAchievements()->first();
+                $gradeDisplay = $student->grade_class && $student->grade_class !== '-' ? $student->grade_class : 'Siswa Aktif';
+            @endphp
+            <div role="button" tabindex="0"
+                data-top-student-card
+                data-top-student='@json($student->toTopAchieverPayload())'
+                class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md hover:border-amber-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-900">
+                <div>
+                    {{-- Top Badge Row --}}
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold {{ $index === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-700' }}">
+                            #{{ $index + 1 }}
+                        </span>
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                             {{ $student->achievements_count }} Prestasi
+                        </span>
+                    </div>
+
+                    {{-- Avatar & Identitas --}}
+                    <div class="flex flex-col items-center text-center">
+                        <div class="w-20 h-20 rounded-2xl bg-blue-900 text-amber-400 flex items-center justify-center font-extrabold text-2xl overflow-hidden border-2 border-slate-100 shadow-sm mb-3 group-hover:scale-105 transition-transform">
+                            @if ($student->user?->profile_photo)
+                                <img src="{{ Storage::url($student->user->profile_photo) }}" alt="{{ $student->full_name }}" class="w-full h-full object-cover">
+                            @else
+                                {{ mb_strtoupper(mb_substr($student->full_name, 0, 1)) }}
+                            @endif
+                        </div>
+
+                        <h3 class="font-bold text-slate-900 text-base group-hover:text-blue-900 transition-colors line-clamp-1">
+                            {{ $student->full_name }}
+                        </h3>
+                        <p class="text-xs font-semibold text-slate-500 mt-0.5">
+                            {{ $gradeDisplay }}
+                        </p>
+                    </div>
+
+                    {{-- Highlight Pencapaian Terbaik --}}
+                    @if ($bestAchievement)
+                        <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-left">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                                 {{ $bestAchievement->rank }} · {{ $bestAchievement->level }}
+                            </div>
+                            <div class="text-xs font-semibold text-slate-800 line-clamp-2 mt-0.5">
+                                {{ $bestAchievement->event_name }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1 truncate">
+                                {{ $bestAchievement->extracurricular->name ?? '-' }}
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 text-center">
+                    <span class="text-xs font-bold text-blue-900 group-hover:text-blue-700 inline-flex items-center gap-1">
+                        <span>Lihat Riwayat Prestasi</span>
+                        <span>&rarr;</span>
+                    </span>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
 
 {{-- NILAI KARAKTER & PEMBIASAAN BAIK WIKRAMA --}}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -346,6 +429,10 @@
         </div>
     </div>
 </div>
+
+<x-extracurricular-detail-modal :show-catalog-link="true" />
+<x-achievement-detail-modal />
+<x-top-student-modal />
 @endsection
 
 @push('scripts')

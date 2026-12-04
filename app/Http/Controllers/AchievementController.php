@@ -13,7 +13,7 @@ class AchievementController extends Controller
      */
     public function index(): View
     {
-        $achievements = Achievement::with('extracurricular')
+        $achievements = Achievement::with(['extracurricular.instructor', 'students.user'])
             ->latest('achieved_date')
             ->paginate(12);
 

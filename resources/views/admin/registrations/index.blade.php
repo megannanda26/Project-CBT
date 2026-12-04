@@ -86,6 +86,7 @@
                     <th>Data Siswa</th>
                     <th>Ekskul yang Dipilih</th>
                     <th>Waktu Daftar</th>
+                    <th>Alasan Siswa</th>
                     <th class="text-center">Status</th>
                     <th class="text-center">Aksi Verifikasi</th>
                 </tr>
@@ -116,6 +117,7 @@
                     { data: 'student_data', name: 'full_name' },
                     { data: 'extracurricular_data', name: 'extracurricular_id', orderable: false, searchable: false },
                     { data: 'registered_at_formatted', name: 'registered_at' },
+                    { data: 'reason_data', name: 'registration_reason', orderable: false, searchable: false },
                     { data: 'status_badge', name: 'registration_status', orderable: false, searchable: false, className: 'text-center' },
                     { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' }
                 ],

@@ -9,7 +9,7 @@
         </div>
         <a href="{{ route('instructor.activities.index') }}"
             class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">
-            📋 Kelola Kegiatan & Presensi
+         Kelola Kegiatan & Presensi
         </a>
     </div>
 

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Achievement;
 use App\Models\Extracurricular;
+use App\Models\Student;
 use Illuminate\Database\Seeder;
 
 class AchievementSeeder extends Seeder
@@ -44,12 +45,18 @@ class AchievementSeeder extends Seeder
             ],
         ];
 
+        $sampleStudentIds = Student::limit(3)->pluck('id')->all();
+
         foreach ($achievements as $item) {
             if ($item['extracurricular_id']) {
-                Achievement::firstOrCreate(
+                $achievement = Achievement::firstOrCreate(
                     ['event_name' => $item['event_name']],
                     $item
                 );
+
+                if ($sampleStudentIds !== []) {
+                    $achievement->students()->syncWithoutDetaching($sampleStudentIds);
+                }
             }
         }
     }

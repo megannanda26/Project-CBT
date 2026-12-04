@@ -104,15 +104,15 @@
         <div class="flex flex-wrap gap-3">
             <a href="{{ route('admin.extracurriculars.index') }}"
                 class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
-                📁 Kelola Ekstrakurikuler
+                Kelola Ekstrakurikuler
             </a>
             <a href="{{ route('admin.registrations.index') }}"
                 class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
-                👥 Verifikasi Pendaftaran Siswa
+                Verifikasi Pendaftaran Siswa
             </a>
             <a href="{{ route('admin.achievements.index') }}"
                 class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
-                🏆 Kelola Prestasi Ekskul
+                 Kelola Prestasi Ekskul
             </a>
         </div>
     </div>

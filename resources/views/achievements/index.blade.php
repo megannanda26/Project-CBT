@@ -18,11 +18,14 @@
     {{-- Grid Kartu Prestasi --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse ($achievements as $item)
-            <div class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden">
+            <div role="button" tabindex="0"
+                data-achievement-card
+                data-achievement='@json($item->toModalPayload())'
+                class="relative bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md hover:border-indigo-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer group focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 {{-- Background Image dengan gradasi fade halus di bagian atas --}}
                 @if ($item->image)
                     <div class="absolute inset-x-0 top-0 h-44 pointer-events-none overflow-hidden z-0">
-                        <img src="{{ Storage::url($item->image) }}" alt="{{ $item->event_name }}" class="w-full h-full object-cover">
+                        <img src="{{ Storage::url($item->image) }}" alt="{{ $item->event_name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <div class="absolute inset-0 bg-gradient-to-b from-transparent via-white/70 to-white"></div>
                     </div>
                 @endif
@@ -33,7 +36,7 @@
                         {{-- Badges & Date --}}
                         <div class="flex items-start justify-between gap-2 mb-4">
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50/95 text-amber-800 border border-amber-200 shadow-sm backdrop-blur-sm">
-                                🏆 {{ $item->rank }}
+                                 {{ $item->rank }}
                             </span>
                             <span class="text-xs text-slate-400 font-medium whitespace-nowrap">
                                 {{ $item->achieved_date ? $item->achieved_date->format('d M Y') : '' }}
@@ -41,7 +44,7 @@
                         </div>
 
                         {{-- Nama Lomba --}}
-                        <h3 class="text-lg font-bold text-slate-900 line-clamp-2">
+                        <h3 class="text-lg font-bold text-slate-900 group-hover:text-indigo-700 transition-colors line-clamp-2">
                             {{ $item->event_name }}
                         </h3>
 
@@ -61,6 +64,14 @@
                         </p>
                     </div>
 
+                    <div class="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span class="font-medium text-slate-500">
+                            👥 {{ $item->students->count() }} Siswa Terlibat
+                        </span>
+                        <span class="font-bold text-indigo-600 group-hover:translate-x-0.5 transition-transform">
+                            Lihat Detail &rarr;
+                        </span>
+                    </div>
                 </div>
             </div>
         @empty
@@ -78,4 +89,6 @@
         </div>
     @endif
 </div>
+
+<x-achievement-detail-modal />
 @endsection

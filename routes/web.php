@@ -19,7 +19,10 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Depan / Publik (Portal Sekolah)
 Route::get('/', function () {
-    $groupedExtracurriculars = Extracurricular::with('instructor')
+    $groupedExtracurriculars = Extracurricular::with([
+        'instructor',
+        'achievements' => fn ($query) => $query->latest('achieved_date'),
+    ])
         ->withCount([
             'students' => fn ($query) => $query->where('extracurricular_student.registration_status', 'accepted'),
         ])
@@ -34,10 +37,12 @@ Route::get('/', function () {
             $category => ($groupedExtracurriculars->get($category) ?? collect())->take(3)->values(),
         ]);
 
-    $achievements = Achievement::with('extracurricular')
+    $achievements = Achievement::with(['extracurricular.instructor', 'students.user'])
         ->latest('achieved_date')
         ->take(3)
         ->get();
+
+    $topStudents = Student::topAchievers(4);
 
     $totalStudents = Student::whereHas('extracurriculars', function ($query): void {
         $query->where('extracurricular_student.registration_status', 'accepted');
@@ -45,7 +50,7 @@ Route::get('/', function () {
     $totalEkskul = Extracurricular::count();
     $totalAchievements = Achievement::count();
 
-    return view('home', compact('extracurricularsByCategory', 'achievements', 'totalStudents', 'totalEkskul', 'totalAchievements'));
+    return view('home', compact('extracurricularsByCategory', 'achievements', 'topStudents', 'totalStudents', 'totalEkskul', 'totalAchievements'));
 })->name('home');
 
 // Galeri Prestasi Publik

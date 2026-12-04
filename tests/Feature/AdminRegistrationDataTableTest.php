@@ -113,7 +113,7 @@ class AdminRegistrationDataTableTest extends TestCase
                 'recordsTotal',
                 'recordsFiltered',
                 'data' => [
-                    '*' => ['DT_RowIndex', 'student_data', 'extracurricular_data', 'registered_at_formatted', 'status_badge', 'action'],
+                    '*' => ['DT_RowIndex', 'student_data', 'extracurricular_data', 'registered_at_formatted', 'reason_data', 'status_badge', 'action'],
                 ],
             ]);
     }

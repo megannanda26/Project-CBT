@@ -40,8 +40,8 @@
                     @endauth
 
                     <a href="{{ route('home') }}" class="flex items-center space-x-3 group">
-                        <div class="w-11 h-11 rounded-2xl bg-white flex items-center justify-center text-amber-400 shadow-md group-hover:scale-105 transition-transform">
-                            <img src="{{ asset('images/smkwikrama2.png') }}" alt="Logo SMK Wikrama" class="w-10 h-10">
+                        <div class="w-11 h-11 rounded-full overflow-hidden shadow-md group-hover:scale-105 transition-transform">
+                            <img src="{{ asset('images/smkwikrama2.png') }}" alt="Logo SMK Wikrama" class="w-full h-full object-cover">
                         </div>
                         <div>
                             <div class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight leading-none">

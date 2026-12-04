@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Extracurricular extends Model
 {
     use HasFactory;
 
-    public const CATEGORY_EXTRACURRICULAR = 'Extracurricular';
+    public const CATEGORY_EXTRACURRICULAR = 'Ekstrakurikuler';
 
     public const CATEGORY_PRODUKTIF = 'Produktif';
 
@@ -87,7 +88,7 @@ class Extracurricular extends Model
     {
         return $this->belongsToMany(Student::class, 'extracurricular_student')
             ->using(ExtracurricularStudent::class)
-            ->withPivot(['id', 'registration_status', 'registered_at'])
+            ->withPivot(['id', 'registration_status', 'registration_reason', 'exit_reason', 'registered_at'])
             ->withTimestamps();
     }
 
@@ -124,5 +125,58 @@ class Extracurricular extends Model
             ->where('category', self::CATEGORY_EXTRACURRICULAR)
             ->whereRaw('LOWER(TRIM(name)) = ?', ['pramuka'])
             ->first();
+    }
+
+    /**
+     * Siapkan payload JSON untuk ditampilkan pada modal detail ekstrakurikuler.
+     *
+     * @return array{
+     *     id: int,
+     *     name: string,
+     *     category: string,
+     *     sub_category: ?string,
+     *     schedule: string,
+     *     instructor_name: string,
+     *     students_count: int,
+     *     description: string,
+     *     image_url: ?string,
+     *     catalog_url: string,
+     *     achievements_count: int,
+     *     achievements: list<array{event_name: string, rank: string, level: string, achieved_date: string}>
+     * }
+     */
+    public function toModalPayload(): array
+    {
+        $achievementsCollection = $this->relationLoaded('achievements')
+            ? $this->achievements
+            : $this->achievements()->latest('achieved_date')->get();
+
+        $studentsCount = $this->students_count !== null
+            ? (int) $this->students_count
+            : $this->students()->wherePivot('registration_status', 'accepted')->count();
+
+        return [
+            'id' => (int) $this->id,
+            'name' => $this->name,
+            'category' => $this->category ?: self::CATEGORY_EXTRACURRICULAR,
+            'sub_category' => $this->sub_category ?: null,
+            'schedule' => $this->schedule ?: '-',
+            'instructor_name' => $this->instructor?->name ?? 'Belum ditentukan',
+            'students_count' => $studentsCount,
+            'description' => $this->description ?: 'Kegiatan pengembangan bakat, keterampilan, dan karakter siswa SMK Wikrama Bogor.',
+            'image_url' => $this->image ? Storage::url($this->image) : null,
+            'catalog_url' => route('student.extracurriculars.index', ['category' => $this->category]),
+            'achievements_count' => $achievementsCollection->count(),
+            'achievements' => $achievementsCollection
+                ->take(5)
+                ->map(fn (Achievement $achievement): array => [
+                    'event_name' => $achievement->event_name,
+                    'rank' => $achievement->rank,
+                    'level' => $achievement->level,
+                    'achieved_date' => $achievement->achieved_date ? $achievement->achieved_date->format('d M Y') : '',
+                ])
+                ->values()
+                ->all(),
+        ];
     }
 }

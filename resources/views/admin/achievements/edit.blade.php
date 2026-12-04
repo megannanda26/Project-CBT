@@ -95,10 +95,16 @@
             <div>
                 <label for="description" class="block text-sm font-semibold text-slate-700">Catatan / Rincian Penghargaan</label>
                 <div class="mt-1.5">
-                    <textarea name="description" id="description" rows="3"
+                    <textarea name="description" id="description" rows="4"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">{{ old('description', $achievement->description) }}</textarea>
                 </div>
             </div>
+
+            {{-- Siswa yang Terlibat --}}
+            <x-student-multi-select
+                :students="$students"
+                :selectedIds="old('student_ids', $achievement->students->pluck('id')->all())"
+            />
 
             {{-- Foto Piagam / Dokumentasi --}}
             <div>

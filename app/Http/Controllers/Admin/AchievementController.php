@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
 use App\Models\Extracurricular;
+use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,9 @@ class AchievementController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax() || $request->wantsJson()) {
-            $query = Achievement::query()->with('extracurricular');
+            $query = Achievement::query()
+                ->with('extracurricular')
+                ->withCount('students');
 
             if ($request->filled('extracurricular_id')) {
                 $query->where('extracurricular_id', (int) $request->input('extracurricular_id'));
@@ -47,8 +50,13 @@ class AchievementController extends Controller
                     return '<span class="text-xs text-slate-400 italic">-</span>';
                 })
                 ->addColumn('event_with_description', function (Achievement $achievement): string {
+                    $studentsBadge = $achievement->students_count > 0
+                        ? '<div class="mt-1"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">👥 '.(int) $achievement->students_count.' Siswa Terlibat</span></div>'
+                        : '';
+
                     return '<div class="font-bold text-slate-900">'.e($achievement->event_name).'</div>'
-                        .'<div class="text-xs text-slate-500 line-clamp-1 mt-0.5">'.e($achievement->description ?? '-').'</div>';
+                        .'<div class="text-xs text-slate-500 line-clamp-1 mt-0.5">'.e($achievement->description ?? '-').'</div>'
+                        .$studentsBadge;
                 })
                 ->addColumn('level_badge', function (Achievement $achievement): string {
                     return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">'
@@ -57,23 +65,19 @@ class AchievementController extends Controller
                 })
                 ->addColumn('rank_badge', function (Achievement $achievement): string {
                     return '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">'
-                        .'🏆 '.e($achievement->rank)
+                        .e($achievement->rank)
                         .'</span>';
                 })
                 ->addColumn('action', function (Achievement $achievement): string {
-                    $confirmMsg = htmlspecialchars(
-                        (string) json_encode('Apakah Anda yakin ingin menghapus data prestasi '.$achievement->event_name.'?', JSON_UNESCAPED_UNICODE),
-                        ENT_QUOTES,
-                        'UTF-8'
-                    );
+                    $confirmMsg = e('Apakah Anda yakin ingin menghapus data prestasi '.$achievement->event_name.'?');
 
                     $btnEdit = '<a href="'.route('admin.achievements.edit', $achievement->id).'" '
                         .'class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 transition-colors">Edit</a>';
 
                     $btnDelete = '<form action="'.route('admin.achievements.destroy', $achievement->id).'" method="POST" '
-                        .'onsubmit="return confirm('.$confirmMsg.')" class="inline">'
+                        .'data-confirm="'.$confirmMsg.'" data-confirm-title="Hapus Data Prestasi?" data-confirm-button="Ya, Hapus" data-confirm-variant="danger" class="inline">'
                         .csrf_field().method_field('DELETE')
-                        .'<button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 transition-colors">Hapus</button>'
+                        .'<button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer">Hapus</button>'
                         .'</form>';
 
                     return '<div class="flex items-center justify-center space-x-2">'.$btnEdit.$btnDelete.'</div>';
@@ -122,8 +126,9 @@ class AchievementController extends Controller
     public function create(): View
     {
         $extracurriculars = Extracurricular::orderBy('name')->get();
+        $students = Student::orderBy('full_name')->get(['id', 'nis', 'full_name', 'grade_class']);
 
-        return view('admin.achievements.create', compact('extracurriculars'));
+        return view('admin.achievements.create', compact('extracurriculars', 'students'));
     }
 
     /**
@@ -139,6 +144,8 @@ class AchievementController extends Controller
             'achieved_date' => ['required', 'date'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer', 'exists:students,id'],
         ], [
             'extracurricular_id.required' => 'Pilih salah satu ekstrakurikuler.',
             'event_name.required' => 'Nama kejuaraan/lomba wajib diisi.',
@@ -148,13 +155,18 @@ class AchievementController extends Controller
             'image.image' => 'File harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',
+            'student_ids.*.exists' => 'Salah satu siswa yang dipilih tidak valid.',
         ]);
+
+        $studentIds = $validated['student_ids'] ?? [];
+        unset($validated['student_ids']);
 
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')->store('achievements', 'public');
         }
 
-        Achievement::create($validated);
+        $achievement = Achievement::create($validated);
+        $achievement->students()->sync($studentIds);
 
         return redirect()->route('admin.achievements.index')
             ->with('success', 'Prestasi '.$validated['event_name'].' berhasil ditambahkan!');
@@ -165,9 +177,11 @@ class AchievementController extends Controller
      */
     public function edit(Achievement $achievement): View
     {
+        $achievement->load('students:id');
         $extracurriculars = Extracurricular::orderBy('name')->get();
+        $students = Student::orderBy('full_name')->get(['id', 'nis', 'full_name', 'grade_class']);
 
-        return view('admin.achievements.edit', compact('achievement', 'extracurriculars'));
+        return view('admin.achievements.edit', compact('achievement', 'extracurriculars', 'students'));
     }
 
     /**
@@ -183,6 +197,8 @@ class AchievementController extends Controller
             'achieved_date' => ['required', 'date'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer', 'exists:students,id'],
         ], [
             'event_name.required' => 'Nama kejuaraan wajib diisi.',
             'rank.required' => 'Peringkat juara wajib diisi.',
@@ -190,7 +206,11 @@ class AchievementController extends Controller
             'image.image' => 'File harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',
+            'student_ids.*.exists' => 'Salah satu siswa yang dipilih tidak valid.',
         ]);
+
+        $studentIds = $validated['student_ids'] ?? [];
+        unset($validated['student_ids']);
 
         if ($request->hasFile('image')) {
             // Hapus gambar lama jika ada
@@ -209,6 +229,7 @@ class AchievementController extends Controller
         }
 
         $achievement->update($validated);
+        $achievement->students()->sync($studentIds);
 
         return redirect()->route('admin.achievements.index')
             ->with('success', 'Data prestasi berhasil diperbarui!');

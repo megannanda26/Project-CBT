@@ -115,7 +115,7 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
 
         $this->assertDatabaseHas('extracurriculars', [
             'name' => 'Futsal',
-            'category' => 'Extracurricular',
+            'category' => Extracurricular::CATEGORY_EXTRACURRICULAR,
             'sub_category' => 'Olahraga',
         ]);
     }
@@ -172,34 +172,36 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
         $student = $this->makeStudent('X RPL 1', 'L', '101001');
         $student->enrollMandatoryPramuka();
 
+        $reason = ['registration_reason' => 'Ingin mengembangkan bakat dan minat saya.'];
+
         // Daftar 1 ekskul biasa (Basket) -> boleh
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['basket']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['basket']), $reason)
             ->assertRedirect(route('student.dashboard'));
 
         // Daftar ekskul biasa kedua (Volly) -> ditolak
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['volly']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['volly']), $reason)
             ->assertSessionHas('error');
 
         // Daftar Produktif -> ditolak (khusus kelas XI)
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['produktif']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['produktif']), $reason)
             ->assertSessionHas('error');
 
         // Daftar Keputrian -> ditolak (khusus perempuan)
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['keputrian']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['keputrian']), $reason)
             ->assertSessionHas('error');
 
         // Daftar 1 Seni Budaya -> boleh
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['seni']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['seni']), $reason)
             ->assertRedirect(route('student.dashboard'));
 
         // Daftar Seni Budaya kedua -> ditolak
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.apply', $ekskuls['seni2']))
+            ->post(route('student.extracurriculars.apply', $ekskuls['seni2']), $reason)
             ->assertSessionHas('error');
 
         $this->assertSame(3, $student->enrollments()->count());
@@ -211,17 +213,20 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
         $ekskuls = $this->seedAllCategories();
         $student = $this->makeStudent('X PPLG 2', 'P', '101002');
         $student->enrollMandatoryPramuka();
+        $reason = ['registration_reason' => 'Mengikuti kegiatan pengembangan diri.'];
 
-        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']))->assertRedirect();
-        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']))->assertRedirect();
-        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']))->assertRedirect();
+        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']), $reason)->assertRedirect();
+        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']), $reason)->assertRedirect();
+        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']), $reason)->assertRedirect();
 
         $this->assertSame(4, $student->enrollments()->count());
         $this->assertSame(4, $student->expectedMandatoryCount());
 
         // Siswa kelas X tidak bisa mengajukan keluar dari Pramuka
         $this->actingAs($student->user)
-            ->post(route('student.extracurriculars.leave', $ekskuls['pramuka']))
+            ->post(route('student.extracurriculars.leave', $ekskuls['pramuka']), [
+                'exit_reason' => 'Ingin keluar dari pramuka.',
+            ])
             ->assertSessionHas('error');
     }
 
@@ -230,21 +235,22 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
         $ekskuls = $this->seedAllCategories();
         $male = $this->makeStudent('XI RPL 1', 'L', '111001');
         $female = $this->makeStudent('XI RPL 2', 'P', '111002');
+        $reason = ['registration_reason' => 'Menambah portofolio kompetensi.'];
 
         // Laki-laki kelas XI: 1 biasa + 1 produktif + 1 seni budaya = 3
-        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']))->assertRedirect();
-        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif']))->assertRedirect();
-        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif2']))->assertSessionHas('error');
-        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']))->assertRedirect();
-        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']))->assertSessionHas('error');
+        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']), $reason)->assertRedirect();
+        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif']), $reason)->assertRedirect();
+        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif2']), $reason)->assertSessionHas('error');
+        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']), $reason)->assertRedirect();
+        $this->actingAs($male->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']), $reason)->assertSessionHas('error');
 
         $this->assertSame(3, $male->enrollments()->count());
 
         // Perempuan kelas XI: 1 biasa + 1 produktif + 1 seni budaya + 1 keputrian = 4
-        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']))->assertRedirect();
-        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif']))->assertRedirect();
-        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']))->assertRedirect();
-        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']))->assertRedirect();
+        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']), $reason)->assertRedirect();
+        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['produktif']), $reason)->assertRedirect();
+        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['seni']), $reason)->assertRedirect();
+        $this->actingAs($female->user)->post(route('student.extracurriculars.apply', $ekskuls['keputrian']), $reason)->assertRedirect();
 
         $this->assertSame(4, $female->enrollments()->count());
     }
@@ -255,8 +261,15 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
         $admin = $this->makeAdmin();
         $student = $this->makeStudent('XI TKJ 1', 'L', '111003');
 
-        // Apply Basket (pending) lalu cancel
-        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']));
+        // Apply tanpa alasan ditolak validasi
+        $this->actingAs($student->user)
+            ->post(route('student.extracurriculars.apply', $ekskuls['basket']), [])
+            ->assertSessionHasErrors('registration_reason');
+
+        // Apply Basket (pending) dengan alasan lalu cancel
+        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['basket']), [
+            'registration_reason' => 'Ingin ikut tim basket sekolah.',
+        ]);
         $this->actingAs($student->user)->delete(route('student.extracurriculars.cancel', $ekskuls['basket']));
 
         $this->assertDatabaseMissing('extracurricular_student', [
@@ -264,17 +277,33 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
             'extracurricular_id' => $ekskuls['basket']->id,
         ]);
 
-        // Daftar Volly (pending), admin approve -> accepted
-        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['volly']));
+        // Daftar Volly (pending) dengan alasan, admin approve -> accepted
+        $this->actingAs($student->user)->post(route('student.extracurriculars.apply', $ekskuls['volly']), [
+            'registration_reason' => 'Tertarik memperdalam teknik passing dan spike.',
+        ]);
         $registration = ExtracurricularStudent::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame('Tertarik memperdalam teknik passing dan spike.', $registration->registration_reason);
 
         $this->actingAs($admin)->patch(route('admin.registrations.approve', $registration));
         $this->assertSame('accepted', $registration->fresh()->registration_status);
 
-        // Ajukan keluar lalu admin approve -> row terhapus dan slot terbuka lagi
-        $this->actingAs($student->user)->post(route('student.extracurriculars.leave', $ekskuls['volly']));
-        $this->assertSame('exit_request', $registration->fresh()->registration_status);
+        // Ajukan keluar tanpa alasan ditolak validasi
+        $this->actingAs($student->user)
+            ->post(route('student.extracurriculars.leave', $ekskuls['volly']), [])
+            ->assertSessionHasErrors('exit_reason');
 
+        // Ajukan keluar dengan alasan -> tersimpan & tampil di tabel verifikasi admin
+        $this->actingAs($student->user)->post(route('student.extracurriculars.leave', $ekskuls['volly']), [
+            'exit_reason' => 'Jadwal bentrok dengan persiapan lomba LKS.',
+        ]);
+        $this->assertSame('exit_request', $registration->fresh()->registration_status);
+        $this->assertSame('Jadwal bentrok dengan persiapan lomba LKS.', $registration->fresh()->exit_reason);
+
+        $adminJson = $this->actingAs($admin)->getJson(route('admin.registrations.index'));
+        $adminJson->assertOk();
+        $this->assertStringContainsString('Jadwal bentrok dengan persiapan lomba LKS.', $adminJson->json('data.0.reason_data'));
+
+        // Admin approve pengajuan keluar -> row terhapus dan slot terbuka lagi
         $this->actingAs($admin)->patch(route('admin.registrations.approve', $registration));
         $this->assertDatabaseMissing('extracurricular_student', ['id' => $registration->id]);
     }
@@ -300,9 +329,17 @@ class StudentMandatoryExtracurricularRulesTest extends TestCase
         ]);
 
         $this->actingAs($instructor)
-            ->get(route('instructor.attendances.show', $activity))
+            ->get(route('instructor.attendances.show', [
+                'activity' => $activity,
+                'grade_class' => 'XI RPL 1',
+                'status' => 'hadir',
+            ]))
             ->assertOk()
-            ->assertSee($student->full_name);
+            ->assertSee($student->full_name)
+            ->assertSee('id="filter-search"', false)
+            ->assertSee('id="filter-kelas"', false)
+            ->assertSee('id="filter-gender"', false)
+            ->assertSee('id="filter-status"', false);
 
         Attendance::create([
             'activity_id' => $activity->id,

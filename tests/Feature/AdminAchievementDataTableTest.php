@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Achievement;
 use App\Models\Extracurricular;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -161,5 +162,70 @@ class AdminAchievementDataTableTest extends TestCase
         $response->assertOk();
         $this->assertStringContainsString('Prestasi Baru', $response->json('data.0.event_with_description'));
         $this->assertStringContainsString('Prestasi Lama', $response->json('data.1.event_with_description'));
+    }
+
+    public function test_admin_can_attach_and_update_involved_students_and_detail_modal_renders_payload(): void
+    {
+        $admin = $this->makeAdmin();
+        $basket = $this->makeExtracurricular('Basket');
+
+        $studentA = Student::create([
+            'user_id' => User::factory()->create(['role' => 'student'])->id,
+            'nis' => '120001',
+            'full_name' => 'Rizki Pratama',
+            'grade_class' => 'XI PPLG 1',
+            'gender' => 'L',
+        ]);
+        $studentB = Student::create([
+            'user_id' => User::factory()->create(['role' => 'student'])->id,
+            'nis' => '120002',
+            'full_name' => 'Nadia Putri',
+            'grade_class' => 'X DKV 2',
+            'gender' => 'P',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.achievements.store'), [
+                'extracurricular_id' => $basket->id,
+                'event_name' => 'Kejuaraan Basket Nasional',
+                'level' => 'Nasional',
+                'rank' => 'Juara 1',
+                'achieved_date' => '2026-11-15',
+                'description' => 'Berhasil meraih juara pertama tingkat nasional.',
+                'student_ids' => [$studentA->id, $studentB->id],
+            ])
+            ->assertRedirect(route('admin.achievements.index'))
+            ->assertSessionHasNoErrors();
+
+        $achievement = Achievement::where('event_name', 'Kejuaraan Basket Nasional')->firstOrFail();
+        $this->assertCount(2, $achievement->students);
+
+        // Pastikan galeri publik & beranda memuat modal detail beserta data siswa yang terlibat
+        $this->get(route('achievements.index'))
+            ->assertOk()
+            ->assertSee('id="achievement-detail-modal"', false)
+            ->assertSee('Rizki Pratama')
+            ->assertSee('Nadia Putri')
+            ->assertSee('2 Siswa Terlibat');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="achievement-detail-modal"', false)
+            ->assertSee('Rizki Pratama');
+
+        // Update hanya menyisakan 1 siswa
+        $this->actingAs($admin)
+            ->put(route('admin.achievements.update', $achievement), [
+                'extracurricular_id' => $basket->id,
+                'event_name' => 'Kejuaraan Basket Nasional',
+                'level' => 'Nasional',
+                'rank' => 'Juara 1',
+                'achieved_date' => '2026-11-15',
+                'description' => 'Deskripsi diperbarui.',
+                'student_ids' => [$studentA->id],
+            ])
+            ->assertRedirect(route('admin.achievements.index'));
+
+        $this->assertSame([$studentA->id], $achievement->fresh()->students->pluck('id')->all());
     }
 }

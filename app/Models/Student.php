@@ -2,15 +2,32 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 class Student extends Model
 {
     use HasFactory;
+
+    /**
+     * Bobot tingkat kejuaraan untuk pengurutan siswa berprestasi.
+     *
+     * @var array<string, int>
+     */
+    public const ACHIEVEMENT_LEVEL_WEIGHTS = [
+        'Internasional' => 6,
+        'Nasional' => 5,
+        'Provinsi' => 4,
+        'Kota/Kabupaten' => 3,
+        'Kecamatan' => 2,
+        'Sekolah' => 1,
+    ];
 
     protected $fillable = [
         'user_id',
@@ -30,7 +47,7 @@ class Student extends Model
     {
         return $this->belongsToMany(Extracurricular::class, 'extracurricular_student')
             ->using(ExtracurricularStudent::class)
-            ->withPivot(['id', 'registration_status', 'registered_at'])
+            ->withPivot(['id', 'registration_status', 'registration_reason', 'exit_reason', 'registered_at'])
             ->withTimestamps();
     }
 
@@ -42,6 +59,120 @@ class Student extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    public function achievements(): BelongsToMany
+    {
+        return $this->belongsToMany(Achievement::class, 'achievement_student')->withTimestamps();
+    }
+
+    /**
+     * Ambil daftar siswa berprestasi teratas berdasarkan jumlah prestasi terbanyak,
+     * tingkat kejuaraan tertinggi, dan tanggal diraih terbaru.
+     *
+     * @return Collection<int, self>
+     */
+    public static function topAchievers(int $limit = 4): Collection
+    {
+        /** @var EloquentCollection<int, self> $students */
+        $students = static::query()
+            ->has('achievements')
+            ->withCount('achievements')
+            ->with([
+                'user',
+                'achievements' => fn ($query) => $query->with('extracurricular')->latest('achieved_date'),
+            ])
+            ->get();
+
+        return $students
+            ->sort(function (self $a, self $b): int {
+                if ($a->achievements_count !== $b->achievements_count) {
+                    return $b->achievements_count <=> $a->achievements_count;
+                }
+
+                $maxWeightA = $a->highestAchievementWeight();
+                $maxWeightB = $b->highestAchievementWeight();
+
+                if ($maxWeightA !== $maxWeightB) {
+                    return $maxWeightB <=> $maxWeightA;
+                }
+
+                $latestA = $a->achievements->max(fn (Achievement $item) => $item->achieved_date?->timestamp ?? 0) ?? 0;
+                $latestB = $b->achievements->max(fn (Achievement $item) => $item->achieved_date?->timestamp ?? 0) ?? 0;
+
+                if ($latestA !== $latestB) {
+                    return $latestB <=> $latestA;
+                }
+
+                return strcmp($a->full_name, $b->full_name);
+            })
+            ->take($limit)
+            ->values();
+    }
+
+    /**
+     * Bobot tingkat kejuaraan tertinggi yang pernah diraih siswa ini.
+     */
+    public function highestAchievementWeight(): int
+    {
+        return (int) ($this->achievements
+            ->map(fn (Achievement $item): int => self::ACHIEVEMENT_LEVEL_WEIGHTS[$item->level] ?? 0)
+            ->max() ?? 0);
+    }
+
+    /**
+     * Urutkan prestasi siswa dari tingkat tertinggi lalu terbaru.
+     *
+     * @return Collection<int, Achievement>
+     */
+    public function rankedAchievements(): Collection
+    {
+        return $this->achievements
+            ->sort(function (Achievement $a, Achievement $b): int {
+                $weightA = self::ACHIEVEMENT_LEVEL_WEIGHTS[$a->level] ?? 0;
+                $weightB = self::ACHIEVEMENT_LEVEL_WEIGHTS[$b->level] ?? 0;
+
+                if ($weightA !== $weightB) {
+                    return $weightB <=> $weightA;
+                }
+
+                return ($b->achieved_date?->timestamp ?? 0) <=> ($a->achieved_date?->timestamp ?? 0);
+            })
+            ->values();
+    }
+
+    /**
+     * Payload JSON riwayat prestasi siswa untuk modal profil di beranda.
+     *
+     * @return array{
+     *     full_name: string,
+     *     nis: string,
+     *     grade_class: string,
+     *     initial: string,
+     *     photo_url: ?string,
+     *     achievements_count: int,
+     *     achievements: list<array{event_name: string, rank: string, level: string, achieved_date: string, extracurricular_name: string}>
+     * }
+     */
+    public function toTopAchieverPayload(): array
+    {
+        $sorted = $this->rankedAchievements();
+
+        return [
+            'full_name' => $this->full_name,
+            'nis' => $this->nis,
+            'grade_class' => $this->grade_class && $this->grade_class !== '-' ? $this->grade_class : '-',
+            'initial' => mb_strtoupper(mb_substr($this->full_name, 0, 1)),
+            'photo_url' => $this->user?->profile_photo ? Storage::url($this->user->profile_photo) : null,
+            'achievements_count' => (int) ($this->achievements_count ?? $sorted->count()),
+            'achievements' => $sorted->map(fn (Achievement $item): array => [
+                'event_name' => $item->event_name,
+                'rank' => $item->rank,
+                'level' => $item->level,
+                'achieved_date' => $item->achieved_date ? $item->achieved_date->format('d M Y') : '-',
+                'extracurricular_name' => $item->extracurricular?->name ?? '-',
+            ])->all(),
+        ];
     }
 
     /**
@@ -247,7 +378,7 @@ class Student extends Model
         if ($hasRegularExtracurricular) {
             return [
                 'allowed' => false,
-                'reason' => 'Anda sudah terdaftar atau sedang mengajukan 1 ekstrakurikuler biasa (Extracurricular).',
+                'reason' => 'Anda sudah terdaftar atau sedang mengajukan 1 ekstrakurikuler.',
             ];
         }
 

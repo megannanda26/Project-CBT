@@ -52,12 +52,35 @@ class RegistrationController extends Controller
                         .'<div class="text-xs text-slate-500">'.$schedule.'</div>';
                 })
                 ->addColumn('registered_at_formatted', fn (ExtracurricularStudent $registration): string => $registration->registered_at ? $registration->registered_at->format('d M Y, H:i') : '-')
+                ->addColumn('reason_data', function (ExtracurricularStudent $registration): string {
+                    $blocks = [];
+
+                    if (filled($registration->exit_reason)) {
+                        $blocks[] = '<div class="text-xs text-orange-800 bg-orange-50 border border-orange-200/80 rounded-lg px-2.5 py-1.5 max-w-xs">'
+                            .'<span class="font-bold block text-[10px] uppercase tracking-wide text-orange-700">Alasan Keluar:</span>'
+                            .'<span class="break-words">'.e($registration->exit_reason).'</span>'
+                            .'</div>';
+                    }
+
+                    if (filled($registration->registration_reason)) {
+                        $blocks[] = '<div class="text-xs text-slate-700 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 max-w-xs">'
+                            .'<span class="font-bold block text-[10px] uppercase tracking-wide text-slate-500">Alasan Daftar:</span>'
+                            .'<span class="break-words">'.e($registration->registration_reason).'</span>'
+                            .'</div>';
+                    }
+
+                    if ($blocks === []) {
+                        return '<span class="text-xs text-slate-400 italic">-</span>';
+                    }
+
+                    return '<div class="space-y-1.5">'.implode('', $blocks).'</div>';
+                })
                 ->addColumn('status_badge', function (ExtracurricularStudent $registration): string {
                     return match ($registration->registration_status) {
-                        'accepted' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Diterima</span>',
-                        'rejected' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">✕ Ditolak</span>',
-                        'exit_request' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">🚪 Mengajukan Keluar</span>',
-                        default => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">⏳ Menunggu</span>',
+                        'accepted' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Diterima</span>',
+                        'rejected' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Ditolak</span>',
+                        'exit_request' => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">Mengajukan Keluar</span>',
+                        default => '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Menunggu</span>',
                     };
                 })
                 ->addColumn('action', function (ExtracurricularStudent $registration): string {
@@ -79,7 +102,7 @@ class RegistrationController extends Controller
 
                     return '<div class="flex items-center justify-center space-x-2">'.$buttons.'</div>';
                 })
-                ->rawColumns(['student_data', 'extracurricular_data', 'status_badge', 'action'])
+                ->rawColumns(['student_data', 'extracurricular_data', 'reason_data', 'status_badge', 'action'])
                 ->filter(function ($query) use ($request): void {
                     $search = $request->input('search.value');
 
@@ -88,12 +111,14 @@ class RegistrationController extends Controller
                     }
 
                     $query->where(function ($q) use ($search): void {
-                        $q->whereHas('student', function ($sq) use ($search): void {
-                            $sq->where('full_name', 'like', "%{$search}%")
-                                ->orWhere('nis', 'like', "%{$search}%")
-                                ->orWhere('grade_class', 'like', "%{$search}%")
-                                ->orWhereHas('user', fn ($uq) => $uq->where('email', 'like', "%{$search}%"));
-                        })->orWhereHas('extracurricular', fn ($eq) => $eq->where('name', 'like', "%{$search}%"));
+                        $q->where('registration_reason', 'like', "%{$search}%")
+                            ->orWhere('exit_reason', 'like', "%{$search}%")
+                            ->orWhereHas('student', function ($sq) use ($search): void {
+                                $sq->where('full_name', 'like', "%{$search}%")
+                                    ->orWhere('nis', 'like', "%{$search}%")
+                                    ->orWhere('grade_class', 'like', "%{$search}%")
+                                    ->orWhereHas('user', fn ($uq) => $uq->where('email', 'like', "%{$search}%"));
+                            })->orWhereHas('extracurricular', fn ($eq) => $eq->where('name', 'like', "%{$search}%"));
                     });
                 })
                 ->orderColumn('full_name', function ($query, $order): void {
@@ -159,6 +184,7 @@ class RegistrationController extends Controller
         if ($registration->registration_status === 'exit_request') {
             $registration->update([
                 'registration_status' => 'accepted',
+                'exit_reason' => null,
             ]);
 
             return back()->with('success', 'Pengajuan keluar '.$studentName.' ditolak. Siswa tetap aktif di ekstrakurikuler.');

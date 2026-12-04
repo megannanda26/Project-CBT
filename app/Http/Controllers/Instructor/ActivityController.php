@@ -81,10 +81,12 @@ class ActivityController extends Controller
                     $btnEdit = '<a href="'.route('instructor.activities.edit', $activity->id).'" '
                         .'class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors">Edit</a>';
 
+                    $confirmMsg = e('Apakah Anda yakin ingin menghapus pertemuan "'.$activity->title.'"? Seluruh data presensi pertemuan ini akan ikut terhapus.');
+
                     $btnDelete = '<form action="'.route('instructor.activities.destroy', $activity->id).'" method="POST" '
-                        .'onsubmit="return confirm(\'Apakah Anda yakin ingin menghapus pertemuan ini?\');" class="inline">'
+                        .'data-confirm="'.$confirmMsg.'" data-confirm-title="Hapus Pertemuan?" data-confirm-button="Ya, Hapus" data-confirm-variant="danger" class="inline">'
                         .csrf_field().method_field('DELETE')
-                        .'<button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 transition-colors">Hapus</button>'
+                        .'<button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer">Hapus</button>'
                         .'</form>';
 
                     return '<div class="flex items-center justify-center space-x-2">'.$btnPresensi.$btnEdit.$btnDelete.'</div>';
